@@ -1,0 +1,12 @@
+{
+  "name": "unhia-portal-academico",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "demo": "node server.mjs --demo",
+    "check": "node --check server.mjs && node --check docs/app.js && node --check docs/library.js"
+  }
+}
