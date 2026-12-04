@@ -1,17 +1,17 @@
 # UNHIA · Espacio académico
 
-Primera versión del portal educativo de UNHIA, pensado para facilitar el acceso a herramientas de apoyo académico en Docencia, Estudio e Investigación.
+Portal educativo de UNHIA para facilitar el acceso a la inteligencia artificial y al apoyo académico en Docencia, Estudio e Investigación. `docs/index.html` contiene la portada pública y `docs/portal.html` contiene la biblioteca y la administración.
 
 ## Explorar la demostración
 
-Abre `docs/index.html` en un navegador para explorar la biblioteca. En el menú de cuenta, elige **Cambiar cuenta** y luego **Probar como administrador** para ver la gestión de guías y usuarios.
+Abre `docs/index.html` en un navegador y pulsa **Explorar el portal** para ver la biblioteca. En el menú de cuenta, elige **Cambiar cuenta** y luego **Probar como administrador** para ver la gestión de guías y usuarios.
 
 | Cuenta de prueba | Correo | Contraseña de prueba |
 | --- | --- | --- |
 | Administrador | `admin@unhia.demo` | `AdminDemo2026!` |
 | Usuario | `estudiante@unhia.demo` | `UsuarioDemo2026!` |
 
-En la demostración estática, los cambios a los recursos viven en la pestaña y las cuentas nuevas se pierden al recargar. Usa únicamente datos ficticios. La biblioteca incluye nueve guías con pasos y plantillas descargables. Los guardados quedan en el navegador.
+La demostración estática incluye un administrador y diez perfiles ficticios. Guarda los cambios de demostración en el navegador y utilízala solo con datos ficticios. La biblioteca incluye nueve guías con pasos y plantillas descargables.
 
 ## Ejecutar la plataforma con cuentas reales
 
@@ -23,9 +23,11 @@ Para usar datos persistentes, copia `.env.example` a `.env` y configura un corre
 node --env-file=.env server.mjs
 ```
 
-El primer inicio crea la cuenta de administrador y la biblioteca inicial. En **Administración → Usuarios** podrás crear las cuentas que accederán al portal. En **Administración → Recursos** podrás añadir, actualizar o retirar guías. SQLite guarda estos cambios en `unhia.sqlite`, excluido de Git. Guarda una copia de la base de datos antes de cambiar de equipo o proveedor.
+El primer inicio crea la cuenta de administrador y la biblioteca inicial. En **Administración** puedes consultar el resumen, gestionar recursos y cuentas, y revisar la actividad. Para usuarios normales puedes asignar un área, suspender o reactivar el acceso, restablecer la contraseña y eliminar cuentas. Una suspensión o un cambio de contraseña cierra las sesiones abiertas de esa cuenta.
 
-Para alojar el portal con sesiones reales, publica el servidor Node y usa almacenamiento persistente para SQLite. Habilita HTTPS, configura `UNHIA_ORIGIN` con el dominio de acceso y `UNHIA_COOKIE_SECURE=1`. La contraseña de administrador y la base de datos pertenecen al entorno privado del servidor.
+Para emitir diez accesos individuales en una instalación nueva, ejecuta `node --env-file=.env server.mjs --provision`. El comando crea los perfiles que falten y muestra únicamente sus credenciales iniciales recién emitidas. Entrega cada acceso de forma privada. En una instalación alojada también puedes indicar `UNHIA_INITIAL_USERS` como variable secreta con un JSON de hasta diez objetos `{name,email,password,area}`. El servidor aplica ese lote una sola vez.
+
+Para alojar el portal con sesiones reales, el `Dockerfile` usa Node.js 24. Monta un disco persistente en `/data` o configura `UNHIA_DB` con una ruta persistente. Habilita HTTPS y configura `UNHIA_ORIGIN` con el dominio de acceso. La contraseña de administrador y la base de datos pertenecen al entorno privado del servidor.
 
 ## Publicar la demostración en GitHub Pages
 
@@ -37,4 +39,4 @@ Para alojar el portal con sesiones reales, publica el servidor Node y usa almace
 
 Las plantillas se adaptan y descargan desde el portal. Esta versión todavía está centrada en recursos editables y no incluye un generador conectado a un modelo de IA.
 
-La portada usa una ilustración generada para este proyecto en `docs/hero.png`, con un cuaderno abierto, un lápiz y una lupa sobre un fondo verde oscuro.
+La portada utiliza el logotipo original en `docs/logo.svg` y un fondo generado para UNHIA en `docs/landing-hero.jpg`, con un escritorio académico y montañas andinas inspiradas en Huancavelica. El portal conserva su ilustración de biblioteca en `docs/hero.png`.

@@ -27,17 +27,47 @@ const icons = {
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   people: '<circle cx="9" cy="8" r="3"/><path d="M3 21v-3c0-2 2-4 4-4h4c2 0 4 2 4 4v3m1-16a3 3 0 0 1 0 6m2 3c2 0 3 2 3 4v3"/>',
+  chart: '<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-3 3 3 3m-6 0 3 3"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  play: '<path d="m8 5 11 7-11 7z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  activity: '<path d="M3 12h4l2-7 4 14 2-7h6"/>',
 };
 
 const demoAccounts = [
-  { id: "demo-user", name: "Estudiante demo", email: "estudiante@unhia.demo", role: "user", password: "UsuarioDemo2026!" },
-  { id: "demo-admin", name: "Administración demo", email: "admin@unhia.demo", role: "admin", password: "AdminDemo2026!" },
+  { id: "demo-user", name: "Estudiante demo", email: "estudiante@unhia.demo", role: "user", password: "UsuarioDemo2026!", active: true, area: "estudio" },
+  { id: "demo-admin", name: "Administración demo", email: "admin@unhia.demo", role: "admin", password: "AdminDemo2026!", active: true, area: "" },
 ];
 const demoPresets = demoAccounts.map(publicAccount);
 
+const demoUsersSeed = [
+  publicAccount(demoAccounts[1]),
+  publicAccount(demoAccounts[0]),
+  { id: "demo-lucia", name: "Lucía Quispe", email: "lucia.quispe@unhia.demo", role: "user", active: true, area: "docencia" },
+  { id: "demo-mateo", name: "Mateo Huamán", email: "mateo.huaman@unhia.demo", role: "user", active: true, area: "estudio" },
+  { id: "demo-valeria", name: "Valeria Ccanto", email: "valeria.ccanto@unhia.demo", role: "user", active: true, area: "investigacion" },
+  { id: "demo-jose", name: "José Condori", email: "jose.condori@unhia.demo", role: "user", active: true, area: "docencia" },
+  { id: "demo-camila", name: "Camila Taype", email: "camila.taype@unhia.demo", role: "user", active: false, area: "estudio" },
+  { id: "demo-andres", name: "Andrés Lliuyacc", email: "andres.lliuyacc@unhia.demo", role: "user", active: true, area: "investigacion" },
+  { id: "demo-sofia", name: "Sofía Ramos", email: "sofia.ramos@unhia.demo", role: "user", active: true, area: "docencia" },
+  { id: "demo-diego", name: "Diego Poma", email: "diego.poma@unhia.demo", role: "user", active: true, area: "estudio" },
+  { id: "demo-ana", name: "Ana Huamani", email: "ana.huamani@unhia.demo", role: "user", active: false, area: "investigacion" },
+].map(publicAccount);
+
+const demoActivitySeed = [
+  { id: "demo-event-1", actor: "Administración demo", action: "user.status", detail: "Se suspendió temporalmente la cuenta de Camila Taype.", createdAt: "2026-12-03T15:42:00.000Z" },
+  { id: "demo-event-2", actor: "Administración demo", action: "resource.updated", detail: "Se actualizó la guía «Construye una rúbrica observable».", createdAt: "2026-12-03T14:18:00.000Z" },
+  { id: "demo-event-3", actor: "Administración demo", action: "user.created", detail: "Se creó una cuenta ficticia para Ana Huamani.", createdAt: "2026-12-03T12:05:00.000Z" },
+  { id: "demo-event-4", actor: "Administración demo", action: "user.password", detail: "Se restableció una contraseña de demostración.", createdAt: "2026-12-02T19:34:00.000Z" },
+];
+
 const state = {
-  server: false, demoServer: false, user: null, resources: [], users: [], favorites: new Set(),
-  page: "inicio", area: "", query: "", adminTab: "resources",
+  server: false, demoServer: false, user: null, resources: [], users: [], activity: [], favorites: new Set(),
+  page: "inicio", area: "", query: "", adminTab: "overview",
+  userFilters: { query: "", role: "", status: "", area: "" },
 };
 
 function icon(name) {
@@ -58,13 +88,34 @@ function writeStorage(storage, key, value) {
   catch { /* The portal remains usable with browser storage disabled. */ }
 }
 
-function publicAccount({ id, name, email, role }) { return { id: String(id), name, email, role }; }
+function publicAccount({ id, name, email, role, active = true, area = "" }) {
+  return { id: String(id), name, email, role, active: active !== false, area: areas[area] ? area : "" };
+}
 
 function publicResource(resource) { return { ...resource, id: String(resource.id) }; }
+
+function publicActivity(item) {
+  return {
+    id: String(item.id), actor: String(item.actor ?? "Sistema"), action: String(item.action ?? "activity"),
+    detail: String(item.detail ?? "Actividad registrada."), createdAt: String(item.createdAt ?? new Date().toISOString()),
+  };
+}
 
 function favoritesKey() { return `guardados:${state.server ? "servidor" : "demo"}:${state.user.id}`; }
 
 function storeDemoResources() { writeStorage("sessionStorage", "recursos-demo", state.resources); }
+
+function storeDemoUsers() { writeStorage("sessionStorage", "usuarios-demo", state.users); }
+
+function storeDemoActivity() { writeStorage("sessionStorage", "actividad-demo", state.activity); }
+
+function isDemoMode() { return !state.server || state.demoServer; }
+
+function logDemoActivity(action, detail) {
+  if (state.server) return;
+  state.activity = [{ id: makeId(), actor: state.user?.name ?? "Administración demo", action, detail, createdAt: new Date().toISOString() }, ...state.activity];
+  storeDemoActivity();
+}
 
 async function api(path, method = "GET", body) {
   const options = { method, cache: "no-store" };
@@ -79,7 +130,7 @@ async function api(path, method = "GET", body) {
 }
 
 function brand() {
-  return `<div class="brand"><span class="brand-mark"><img src="./favicon.svg" width="38" height="38" alt=""></span><span class="brand-text"><strong>UNHIA</strong><small>Espacio académico</small></span></div>`;
+  return `<a class="brand" href="./index.html" aria-label="Ir a la portada de UNHIA"><span class="brand-mark"><img src="./logo.svg" width="38" height="38" alt=""></span><span class="brand-text"><strong>UNHIA</strong><small>Espacio académico</small></span></a>`;
 }
 
 function pageButton(label, page, iconName, area = "") {
@@ -93,7 +144,7 @@ function loginView(error = "") {
     <section class="login-panel">${brand()}
       <div class="login-card"><h1>Ingresa a UNHIA</h1><p>Abre tu biblioteca de guías y plantillas académicas.</p>
         <form id="login-form" class="stack">
-          <label class="field">Correo electrónico<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+          <label class="field">Usuario o correo electrónico<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
           <label class="field">Contraseña<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
           <p class="form-error" role="alert" ${error ? "" : "hidden"}>${escapeHtml(error)}</p>
           <button class="button primary" type="submit">Iniciar sesión</button>
@@ -125,6 +176,7 @@ function resourceCard(resource) {
 
 function homeView() {
   const featured = Object.keys(areas).map(area => state.resources.find(resource => resource.area === area)).filter(Boolean);
+  const preferred = areas[state.user?.area];
   return `<section class="hero" aria-labelledby="hero-title">
     <div class="hero-content"><span class="hero-label"><span></span> BIBLIOTECA ACADÉMICA</span>
       <h1 id="hero-title">Enseña, estudia<br> e investiga.</h1>
@@ -132,6 +184,7 @@ function homeView() {
       <button class="button hero-button" type="button" data-action="page" data-page="biblioteca">Explorar recursos</button>
     </div><div class="hero-media"><img src="./hero.png" alt=""></div>
   </section>
+  ${preferred ? `<aside class="guide-note personal-area-note">${icon(preferred.icon)}<div><h3>Tu área sugerida: ${escapeHtml(preferred.label)}</h3><p>Abre los recursos preparados para el trabajo que realizas con mayor frecuencia.</p></div><button class="button secondary" type="button" data-action="page" data-page="biblioteca" data-area="${escapeHtml(state.user.area)}">Ver mi área</button></aside>` : ""}
   <section class="section-block" aria-labelledby="areas-title"><div class="section-head"><div><h2 id="areas-title">Áreas de trabajo</h2><p>Elige el área en la que necesitas avanzar hoy.</p></div></div>
     <div class="area-grid">${Object.entries(areas).map(([id, area]) => {
       const count = state.resources.filter(resource => resource.area === id).length;
@@ -169,15 +222,104 @@ function libraryView() {
     </div><div id="results" aria-live="polite">${renderResults()}</div>`;
 }
 
+const activityLabels = {
+  "user.created": "Cuenta creada", "user.updated": "Cuenta actualizada", "user.status": "Estado actualizado",
+  "user.password": "Contraseña restablecida", "user.deleted": "Cuenta eliminada",
+  "resource.created": "Recurso creado", "resource.updated": "Recurso actualizado", "resource.deleted": "Recurso eliminado",
+};
+
+function formatDateTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Fecha no disponible";
+  return new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Lima" }).format(date);
+}
+
+function userInitials(user) {
+  return user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "U";
+}
+
+function filteredAdminUsers() {
+  const { query, role, status, area } = state.userFilters;
+  const term = normalize(query.trim());
+  return state.users.filter(user => (!term || normalize(`${user.name} ${user.email}`).includes(term))
+    && (!role || user.role === role)
+    && (!status || (status === "active" ? user.active : !user.active))
+    && (!area || user.area === area));
+}
+
+function activityList(items, compact = false) {
+  if (!items.length) return '<div class="empty admin-empty"><div><h3>Sin actividad registrada</h3><p>Las acciones administrativas aparecerán aquí sin incluir contraseñas ni otros secretos.</p></div></div>';
+  return `<ol class="activity-list${compact ? " compact" : ""}">${items.map(item => {
+    const label = activityLabels[item.action] ?? "Actividad administrativa";
+    const kind = item.action.startsWith("user.") ? "user" : item.action.startsWith("resource.") ? "resource" : "system";
+    return `<li class="activity-item" data-kind="${kind}"><span class="activity-marker">${icon(kind === "user" ? "people" : kind === "resource" ? "library" : "activity")}</span><div class="activity-copy"><div class="activity-title"><strong>${escapeHtml(label)}</strong><time datetime="${escapeHtml(item.createdAt)}">${escapeHtml(formatDateTime(item.createdAt))}</time></div><p>${escapeHtml(item.detail)}</p><span>Por ${escapeHtml(item.actor)}</span></div></li>`;
+  }).join("")}</ol>`;
+}
+
+function adminOverviewView() {
+  const members = state.users.filter(user => user.role === "user");
+  const active = members.filter(user => user.active).length;
+  const suspended = members.length - active;
+  const coverage = Object.entries(areas).map(([id, area]) => ({ ...area, id, count: members.filter(user => user.area === id).length }));
+  const maxCoverage = Math.max(1, ...coverage.map(item => item.count));
+  const recent = [...state.activity].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5);
+  return `<section class="admin-overview" aria-labelledby="overview-title">
+    <h2 class="sr-only" id="overview-title">Resumen administrativo</h2>
+    <div class="metric-grid">
+      <article class="metric-card" data-tone="forest"><span class="metric-icon">${icon("library")}</span><div><strong>${state.resources.length}</strong><span>Recursos publicados</span></div></article>
+      <article class="metric-card" data-tone="emerald"><span class="metric-icon">${icon("people")}</span><div><strong>${members.length}</strong><span>Personas usuarias</span></div></article>
+      <article class="metric-card" data-tone="gold"><span class="metric-icon">${icon("shield")}</span><div><strong>${active}</strong><span>Cuentas activas</span></div></article>
+      <article class="metric-card" data-tone="rose"><span class="metric-icon">${icon("pause")}</span><div><strong>${suspended}</strong><span>Cuentas suspendidas</span></div></article>
+    </div>
+    <div class="admin-panels"><section class="admin-panel"><div class="panel-head"><div><span class="eyebrow">Cobertura</span><h2>Usuarios por área</h2></div><button class="button quiet" type="button" data-action="admin-tab" data-id="users">Gestionar usuarios</button></div>
+      <div class="coverage-list">${coverage.map(item => `<div class="coverage-row"><div><span>${escapeHtml(item.label)}</span><strong>${item.count}</strong></div><span class="coverage-track"><span style="--coverage:${Math.round(item.count / maxCoverage * 100)}%"></span></span></div>`).join("")}</div>
+      <p class="panel-footnote">${members.filter(user => !user.area).length} cuenta(s) aún sin área asignada.</p>
+    </section>
+    <section class="admin-panel"><div class="panel-head"><div><span class="eyebrow">Trazabilidad</span><h2>Actividad reciente</h2></div><button class="button quiet" type="button" data-action="admin-tab" data-id="activity">Ver historial</button></div>${activityList(recent, true)}</section></div>
+  </section>`;
+}
+
+function adminResourcesView() {
+  const rows = state.resources.map(resource => `<tr><td><strong>${escapeHtml(resource.title)}</strong><small class="cell-secondary">${escapeHtml(resource.description)}</small></td><td>${escapeHtml(areas[resource.area]?.label ?? "Sin área")}</td><td>${resourceLabel(resource)}</td><td><div class="row-actions"><button class="button quiet" type="button" data-action="edit-resource" data-id="${escapeHtml(resource.id)}">Editar</button><button class="button danger" type="button" data-action="delete-resource" data-id="${escapeHtml(resource.id)}">Eliminar</button></div></td></tr>`).join("");
+  return `<section aria-labelledby="resources-admin-title"><div class="admin-section-head"><div><h2 id="resources-admin-title">Biblioteca académica</h2><p>Edita el contenido disponible para docencia, estudio e investigación.</p></div><button class="button primary" type="button" data-action="edit-resource">${icon("plus")}Nuevo recurso</button></div>
+    <div class="table-wrap"><table><caption class="sr-only">Recursos académicos</caption><thead><tr><th scope="col">Recurso</th><th scope="col">Área</th><th scope="col">Tipo</th><th scope="col">Acciones</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Sin recursos registrados.</td></tr>'}</tbody></table></div></section>`;
+}
+
+function userRowsMarkup() {
+  const users = filteredAdminUsers();
+  const rows = users.map(user => {
+    const area = areas[user.area]?.label ?? "Sin área";
+    const actions = user.role === "admin" ? '<span class="protected-account">Cuenta protegida</span>' : `<div class="row-actions user-actions"><button class="icon-button" type="button" data-action="edit-user" data-id="${escapeHtml(user.id)}" aria-label="Editar a ${escapeHtml(user.name)}" title="Editar cuenta">${icon("edit")}</button><button class="icon-button" type="button" data-action="reset-password" data-id="${escapeHtml(user.id)}" aria-label="Restablecer contraseña de ${escapeHtml(user.name)}" title="Restablecer contraseña">${icon("key")}</button><button class="button quiet status-action" type="button" data-action="toggle-user" data-id="${escapeHtml(user.id)}">${icon(user.active ? "pause" : "play")}${user.active ? "Suspender" : "Reactivar"}</button><button class="icon-button danger-icon" type="button" data-action="delete-user" data-id="${escapeHtml(user.id)}" aria-label="Eliminar a ${escapeHtml(user.name)}" title="Eliminar cuenta">${icon("close")}</button></div>`;
+    return `<tr><td><div class="user-identity"><span class="mini-avatar">${escapeHtml(userInitials(user))}</span><span><strong>${escapeHtml(user.name)}</strong><small>${escapeHtml(user.email)}</small></span></div></td><td><span class="role-badge">${user.role === "admin" ? "Administrador" : "Usuario"}</span></td><td><span class="area-pill" data-area="${escapeHtml(user.area)}">${escapeHtml(area)}</span></td><td><span class="status-badge" data-status="${user.active ? "active" : "inactive"}">${user.active ? "Activa" : "Suspendida"}</span></td><td>${actions}</td></tr>`;
+  }).join("");
+  return `<div class="results-summary" aria-live="polite"><strong>${users.length}</strong> de ${state.users.length} cuenta(s)</div><div class="table-wrap users-table"><table><caption class="sr-only">Cuentas del portal</caption><thead><tr><th scope="col">Persona</th><th scope="col">Rol</th><th scope="col">Área</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody>${rows || '<tr><td colspan="5"><div class="table-empty">No hay cuentas que coincidan con estos filtros.</div></td></tr>'}</tbody></table></div>`;
+}
+
+function adminUsersView() {
+  const selected = (value, current) => value === current ? "selected" : "";
+  return `<section aria-labelledby="users-admin-title"><div class="admin-section-head"><div><h2 id="users-admin-title">Personas y accesos</h2><p>Asigna un área de trabajo y controla el estado de cada cuenta.</p></div><button class="button primary" type="button" data-action="new-user">${icon("plus")}Crear usuario</button></div>
+    <div class="admin-filters"><label class="search admin-user-search">${icon("search")}<span class="sr-only">Buscar por nombre o correo</span><input id="user-search" type="search" placeholder="Buscar por nombre o correo" value="${escapeHtml(state.userFilters.query)}"></label>
+      <label class="compact-field"><span>Rol</span><select id="user-role-filter"><option value="">Todos</option><option value="user" ${selected("user", state.userFilters.role)}>Usuarios</option><option value="admin" ${selected("admin", state.userFilters.role)}>Administradores</option></select></label>
+      <label class="compact-field"><span>Estado</span><select id="user-status-filter"><option value="">Todos</option><option value="active" ${selected("active", state.userFilters.status)}>Activas</option><option value="inactive" ${selected("inactive", state.userFilters.status)}>Suspendidas</option></select></label>
+      <label class="compact-field"><span>Área</span><select id="user-area-filter"><option value="">Todas</option>${Object.entries(areas).map(([id, area]) => `<option value="${id}" ${selected(id, state.userFilters.area)}>${escapeHtml(area.label)}</option>`).join("")}</select></label>
+    </div><div id="user-results">${userRowsMarkup()}</div></section>`;
+}
+
+function adminActivityView() {
+  const items = [...state.activity].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  return `<section aria-labelledby="activity-admin-title"><div class="admin-section-head"><div><h2 id="activity-admin-title">Actividad administrativa</h2><p>Consulta cambios de acceso y contenido. El historial nunca muestra contraseñas.</p></div><button class="button secondary" type="button" data-action="refresh-activity">${icon("activity")}Actualizar</button></div>${activityList(items)}</section>`;
+}
+
 function adminView() {
-  const resources = state.adminTab === "resources";
-  const resourceRows = state.resources.map(resource => `<tr><td><strong>${escapeHtml(resource.title)}</strong></td><td>${escapeHtml(areas[resource.area].label)}</td><td>${resourceLabel(resource)}</td><td><div class="row-actions"><button class="button quiet" type="button" data-action="edit-resource" data-id="${escapeHtml(resource.id)}">Editar</button><button class="button danger" type="button" data-action="delete-resource" data-id="${escapeHtml(resource.id)}">Eliminar</button></div></td></tr>`).join("");
-  const userRows = state.users.map(user => `<tr><td><strong>${escapeHtml(user.name)}</strong></td><td>${escapeHtml(user.email)}</td><td>${user.role === "admin" ? "Administrador" : "Usuario"}</td><td>${user.role === "user" ? `<div class="row-actions"><button class="button danger" type="button" data-action="delete-user" data-id="${escapeHtml(user.id)}">Eliminar</button></div>` : "—"}</td></tr>`).join("");
-  return `<div class="page-intro"><h1>Administración</h1><p>Gestiona la biblioteca y el acceso de las personas usuarias.</p></div>
-    ${state.server && !state.demoServer ? "" : '<p class="notice">Modo demostración. Usa datos ficticios para probar el panel.</p>'}
-    <div class="admin-grid"><div class="admin-tile">${icon("library")}<div><strong>${state.resources.length}</strong><span>Recursos en la biblioteca</span></div></div><div class="admin-tile">${icon("people")}<div><strong>${state.users.length}</strong><span>Cuentas registradas</span></div></div></div>
-    <div class="toolbar"><div class="tabs" role="group" aria-label="Secciones administrativas"><button type="button" class="tab" data-action="admin-tab" data-id="resources" aria-pressed="${resources}">Recursos</button><button type="button" class="tab" data-action="admin-tab" data-id="users" aria-pressed="${!resources}">Usuarios</button></div><button class="button primary" type="button" data-action="${resources ? "edit-resource" : "new-user"}">${icon("plus")}${resources ? "Nuevo recurso" : "Crear usuario"}</button></div>
-    <div class="table-wrap"><table><caption class="sr-only">${resources ? "Recursos académicos" : "Cuentas del portal"}</caption><thead><tr><th scope="col">Nombre</th><th scope="col">${resources ? "Área" : "Correo"}</th><th scope="col">${resources ? "Tipo" : "Rol"}</th><th scope="col">Acciones</th></tr></thead><tbody>${(resources ? resourceRows : userRows) || '<tr><td colspan="4">Sin registros.</td></tr>'}</tbody></table></div>`;
+  const allowedTabs = ["overview", "resources", "users", "activity"];
+  if (!allowedTabs.includes(state.adminTab)) state.adminTab = "overview";
+  const tabs = [["overview", "Resumen"], ["resources", "Recursos"], ["users", "Usuarios"], ["activity", "Actividad"]];
+  const content = state.adminTab === "overview" ? adminOverviewView()
+    : state.adminTab === "resources" ? adminResourcesView()
+      : state.adminTab === "users" ? adminUsersView() : adminActivityView();
+  const demoNotice = isDemoMode() ? `<div class="notice demo-notice">${icon("shield")}<div><strong>Panel de demostración</strong><p>${state.server ? "Este entorno usa datos ficticios y no debe emplearse para cuentas reales." : "Los cambios se guardan solo durante esta sesión del navegador y no crean cuentas reales."}</p></div></div>` : "";
+  return `<div class="page-intro admin-intro"><div><span class="eyebrow">Control del portal</span><h1>Administración</h1><p>Gestiona la biblioteca, las personas usuarias y el historial de cambios.</p></div></div>${demoNotice}
+    <div class="admin-tabs-bar"><div class="tabs" role="tablist" aria-label="Secciones administrativas">${tabs.map(([id, label]) => `<button type="button" class="tab" role="tab" data-action="admin-tab" data-id="${id}" aria-selected="${state.adminTab === id}" aria-pressed="${state.adminTab === id}">${label}</button>`).join("")}</div></div>${content}`;
 }
 
 function renderApp() {
@@ -190,7 +332,7 @@ function renderApp() {
   root.innerHTML = `<div class="shell"><aside class="sidebar">${brand()}
     <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}
     <span class="nav-label">Áreas de trabajo</span>${Object.entries(areas).map(([id, area]) => pageButton(area.label, "biblioteca", area.icon, id)).join("")}${isAdmin ? `<span class="nav-label">Gestión</span>${pageButton("Administración", "admin", "shield")}` : ""}</nav>
-    <div class="sidebar-bottom"><div class="side-note">${icon("sparkle")}<div><strong>IA al alcance de todos</strong><span>Recursos para la comunidad académica.</span></div></div></div></aside>
+    <div class="sidebar-bottom"><a class="nav-link portal-home-link" href="./index.html">${icon("globe")}<span>Volver a la portada</span></a><div class="side-note">${icon("sparkle")}<div><strong>IA al alcance de todos</strong><span>Recursos para la comunidad académica.</span></div></div></div></aside>
     <div class="workspace"><header class="topbar"><div class="topbar-title"><span>Mi espacio</span><span aria-hidden="true">/</span><strong>${titles[state.page]}</strong></div><div class="top-actions">${demo ? '<span class="preview-badge">Modo demo</span>' : ""}
         <button type="button" class="icon-button top-search" data-action="search" aria-label="Buscar en la biblioteca" title="Buscar en la biblioteca">${icon("search")}</button>
         <details class="profile-menu"><summary class="profile-button" aria-label="Menú de cuenta"><span class="avatar">${escapeHtml(initials)}</span><span class="profile-name"><strong>${escapeHtml(state.user.name)}</strong><small>${isAdmin ? "Administrador" : "Usuario"}</small></span>${icon("chevron")}</summary><div class="menu-panel"><button class="button quiet" type="button" data-action="logout">${icon("exit")}${demo ? "Cambiar cuenta" : "Cerrar sesión"}</button></div></details>
@@ -228,13 +370,31 @@ function resourceEditor(resource) {
   </form>`);
 }
 
-function userEditor() {
-  showDialog("Crear usuario", `<form id="user-form" class="stack">
-    <label class="field">Nombre<input name="name" autocomplete="off" maxlength="100" required></label>
-    <label class="field">Correo<input name="email" type="email" autocomplete="off" maxlength="254" required></label>
-    <label class="field">Contraseña inicial<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><small>Usa al menos 12 caracteres.</small></label>
-    <p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Cancelar</button><button type="submit" class="button primary">Crear usuario</button></div>
+function userEditor(user = null) {
+  const edit = Boolean(user);
+  showDialog(edit ? "Editar cuenta" : "Crear usuario", `<form id="user-form" class="stack" data-id="${escapeHtml(user?.id ?? "")}">
+    <label class="field">Nombre<input name="name" autocomplete="off" maxlength="100" required value="${escapeHtml(user?.name)}"></label>
+    <label class="field">Correo<input name="email" type="email" autocomplete="off" maxlength="254" ${edit ? "readonly" : "required"} value="${escapeHtml(user?.email)}">${edit ? "<small>El correo identifica la cuenta y no se modifica desde este panel.</small>" : ""}</label>
+    <label class="field">Área de trabajo<select name="area"><option value="">Sin área asignada</option>${Object.entries(areas).map(([id, area]) => `<option value="${id}" ${user?.area === id ? "selected" : ""}>${escapeHtml(area.label)}</option>`).join("")}</select></label>
+    ${edit ? "" : '<label class="field">Contraseña inicial<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><small>Usa al menos 12 caracteres. No se mostrará en el historial.</small></label>'}
+    <label class="check-field"><input name="active" type="checkbox" ${user?.active !== false ? "checked" : ""}><span><strong>Cuenta activa</strong><small>Permite iniciar sesión en el portal.</small></span></label>
+    <p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Cancelar</button><button type="submit" class="button primary">${edit ? "Guardar cambios" : "Crear usuario"}</button></div>
   </form>`);
+}
+
+function passwordEditor(user) {
+  showDialog("Restablecer contraseña", `<form id="password-form" class="stack" data-id="${escapeHtml(user.id)}">
+    <div class="notice password-notice">${icon("key")}<p>Define una contraseña temporal para <strong>${escapeHtml(user.name)}</strong>. La contraseña no aparecerá en el historial.</p></div>
+    <label class="field">Nueva contraseña<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><small>Usa al menos 12 caracteres.</small></label>
+    <label class="field">Confirmar contraseña<input name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+    <p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Cancelar</button><button type="submit" class="button primary">Restablecer contraseña</button></div>
+  </form>`);
+}
+
+function statusConfirmation(user) {
+  const activate = !user.active;
+  showDialog(activate ? "Reactivar cuenta" : "Suspender cuenta", `<p>${activate ? "Se permitirá nuevamente el acceso de" : "Se impedirá temporalmente el acceso de"} <strong>${escapeHtml(user.name)}</strong>.</p>
+    <p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="button secondary" data-action="close-dialog">Cancelar</button><button class="button ${activate ? "primary" : "danger"}" type="button" data-action="confirm-status" data-id="${escapeHtml(user.id)}">${activate ? "Reactivar" : "Suspender"}</button></div>`);
 }
 
 function confirmation(kind, item) {
@@ -245,20 +405,36 @@ function confirmation(kind, item) {
 
 async function loadSession(user) {
   if (state.server) {
-    const [library, accounts] = await Promise.all([api("resources"), user.role === "admin" ? api("users") : null]);
+    const [library, accounts, audit] = await Promise.all([
+      api("resources"),
+      user.role === "admin" ? api("users") : null,
+      user.role === "admin" ? api("activity").catch(() => ({ activity: [] })) : null,
+    ]);
     state.resources = library.resources.map(publicResource);
     state.users = (accounts?.users ?? []).map(publicAccount);
+    state.activity = (audit?.activity ?? []).map(publicActivity);
   } else {
     state.resources = readStorage("sessionStorage", "recursos-demo", window.UNHIA_LIBRARY);
-    state.users = user.role === "admin" ? demoAccounts.map(publicAccount) : [];
+    state.users = user.role === "admin" ? readStorage("sessionStorage", "usuarios-demo", demoUsersSeed).map(publicAccount) : [];
+    state.activity = user.role === "admin" ? readStorage("sessionStorage", "actividad-demo", demoActivitySeed).map(publicActivity) : [];
+    if (user.role === "admin") {
+      for (let index = demoAccounts.length - 1; index >= 0; index -= 1) {
+        const stored = state.users.find(item => item.id === demoAccounts[index].id);
+        if (!stored && demoAccounts[index].role === "user") demoAccounts.splice(index, 1);
+        else if (stored) Object.assign(demoAccounts[index], { name: stored.name, active: stored.active, area: stored.area });
+      }
+    }
     writeStorage("sessionStorage", "sesion-demo", user.id);
   }
   state.user = publicAccount(user);
   state.favorites = new Set(readStorage("localStorage", favoritesKey(), []));
-  state.page = user.role === "admin" ? "admin" : "inicio";
-  state.area = "";
+  const requestedArea = new URLSearchParams(location.search).get("area");
+  const openArea = user.role !== "admin" && areas[requestedArea] ? requestedArea : "";
+  state.page = user.role === "admin" ? "admin" : openArea ? "biblioteca" : "inicio";
+  state.area = openArea;
   state.query = "";
-  state.adminTab = "resources";
+  state.adminTab = "overview";
+  state.userFilters = { query: "", role: "", status: "", area: "" };
   renderApp();
 }
 
@@ -266,6 +442,7 @@ async function signIn(email, password) {
   const account = state.server ? (await api("login", "POST", { email, password })).user
     : demoAccounts.find(user => user.email === email.trim().toLowerCase() && user.password === password);
   if (!account) throw new Error("El correo o la contraseña no coinciden.");
+  if (account.active === false) throw new Error("Esta cuenta está suspendida. Solicita ayuda a la administración.");
   await loadSession(account);
 }
 
@@ -290,6 +467,18 @@ function makeId() {
   return window.crypto?.randomUUID?.() ?? `demo-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+async function refreshActivity(strict = false) {
+  if (state.user?.role !== "admin") return;
+  if (state.server) {
+    try {
+      const { activity } = await api("activity");
+      state.activity = activity.map(publicActivity);
+    } catch (error) {
+      if (strict) throw error;
+    }
+  }
+}
+
 async function saveResource(form) {
   const fields = Object.fromEntries(new FormData(form));
   const resource = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.trim()]));
@@ -300,7 +489,12 @@ async function saveResource(form) {
   const saved = state.server ? publicResource((await api(id ? `resources/${encodeURIComponent(id)}` : "resources", id ? "PUT" : "POST", resource)).resource)
     : { ...resource, id: id || makeId() };
   state.resources = id ? state.resources.map(item => item.id === id ? saved : item) : [...state.resources, saved];
-  if (!state.server) storeDemoResources();
+  if (!state.server) {
+    storeDemoResources();
+    logDemoActivity(id ? "resource.updated" : "resource.created", `${id ? "Se actualizó" : "Se creó"} el recurso «${saved.title}».`);
+  } else {
+    await refreshActivity();
+  }
   dialog.close();
   renderApp();
   notify("Recurso guardado.");
@@ -309,29 +503,99 @@ async function saveResource(form) {
 async function createUser(form) {
   const fields = Object.fromEntries(new FormData(form));
   fields.name = fields.name.trim();
-  fields.email = fields.email.trim().toLowerCase();
+  fields.area = fields.area.trim();
+  fields.active = form.elements.active.checked;
+  const id = form.dataset.id;
   if (!fields.name) throw new Error("Ingresa un nombre.");
-  if (state.users.some(user => user.email === fields.email)) throw new Error("Ya hay una cuenta con ese correo.");
-  const user = state.server ? (await api("users", "POST", fields)).user
-    : { id: makeId(), name: fields.name, email: fields.email, password: fields.password, role: "user" };
-  if (!state.server) demoAccounts.push(user);
-  state.users = [...state.users, publicAccount(user)];
+  if (id) {
+    const existing = state.users.find(user => user.id === id && user.role === "user");
+    if (!existing) throw new Error("No se encontró una cuenta editable.");
+    const changes = { name: fields.name, area: fields.area, active: fields.active };
+    const saved = state.server ? publicAccount((await api(`users/${encodeURIComponent(id)}`, "PATCH", changes)).user)
+      : publicAccount({ ...existing, ...changes });
+    state.users = state.users.map(user => user.id === id ? saved : user);
+    if (!state.server) {
+      const account = demoAccounts.find(user => user.id === id);
+      if (account) Object.assign(account, changes);
+      storeDemoUsers();
+      logDemoActivity("user.updated", `Se actualizaron los datos de ${saved.name}.`);
+    } else {
+      await refreshActivity();
+    }
+  } else {
+    fields.email = fields.email.trim().toLowerCase();
+    if (state.users.some(user => user.email === fields.email)) throw new Error("Ya hay una cuenta con ese correo.");
+    const created = state.server ? publicAccount((await api("users", "POST", fields)).user)
+      : publicAccount({ id: makeId(), name: fields.name, email: fields.email, role: "user", active: fields.active, area: fields.area });
+    state.users = [...state.users, created];
+    if (!state.server) {
+      storeDemoUsers();
+      logDemoActivity("user.created", `Se creó la cuenta ficticia de ${created.name}.`);
+    } else {
+      await refreshActivity();
+    }
+  }
   dialog.close();
   renderApp();
-  notify("Usuario creado.");
+  notify(id ? "Cuenta actualizada." : "Usuario creado.");
+}
+
+async function updateUserAccess(user, changes, action, detail) {
+  if (!user || user.role !== "user") throw new Error("Esta cuenta está protegida.");
+  const saved = state.server ? publicAccount((await api(`users/${encodeURIComponent(user.id)}`, "PATCH", changes)).user)
+    : publicAccount({ ...user, ...changes });
+  state.users = state.users.map(item => item.id === user.id ? saved : item);
+  if (!state.server) {
+    const account = demoAccounts.find(item => item.id === user.id);
+    if (account) Object.assign(account, changes);
+    storeDemoUsers();
+    logDemoActivity(action, detail);
+  } else {
+    await refreshActivity();
+  }
+  return saved;
+}
+
+async function resetUserPassword(form) {
+  const user = state.users.find(item => item.id === form.dataset.id);
+  if (!user || user.role !== "user") throw new Error("Esta cuenta está protegida.");
+  const password = form.elements.password.value;
+  if (password !== form.elements.confirmation.value) throw new Error("Las contraseñas no coinciden.");
+  if (password.length < 12) throw new Error("Usa al menos 12 caracteres.");
+  await updateUserAccess(user, { password }, "user.password", `Se restableció la contraseña de ${user.name}.`);
+  dialog.close();
+  renderApp();
+  notify("Contraseña restablecida.");
+}
+
+async function toggleUserStatus(user) {
+  const active = !user.active;
+  await updateUserAccess(user, { active }, "user.status", `${active ? "Se reactivó" : "Se suspendió"} la cuenta de ${user.name}.`);
+  dialog.close();
+  renderApp();
+  notify(active ? "Cuenta reactivada." : "Cuenta suspendida.");
 }
 
 async function removeItem(kind, id) {
   const resource = kind === "resource";
+  const item = resource ? state.resources.find(entry => entry.id === id) : state.users.find(entry => entry.id === id);
   if (state.server) await api(`${resource ? "resources" : "users"}/${encodeURIComponent(id)}`, "DELETE");
   if (resource) {
     state.resources = state.resources.filter(item => item.id !== id);
-    if (!state.server) storeDemoResources();
+    if (!state.server) {
+      storeDemoResources();
+      logDemoActivity("resource.deleted", `Se eliminó el recurso «${item?.title ?? "Sin título"}».`);
+    }
   } else {
     state.users = state.users.filter(item => item.id !== id);
     const index = demoAccounts.findIndex(user => user.id === id);
-    if (!state.server && index !== -1) demoAccounts.splice(index, 1);
+    if (!state.server) {
+      if (index !== -1) demoAccounts.splice(index, 1);
+      storeDemoUsers();
+      logDemoActivity("user.deleted", `Se eliminó la cuenta de ${item?.name ?? "una persona usuaria"}.`);
+    }
   }
+  if (state.server) await refreshActivity();
   dialog.close();
   renderApp();
   notify(resource ? "Recurso eliminado." : "Usuario eliminado.");
@@ -420,6 +684,23 @@ document.addEventListener("click", async event => {
         break;
       case "edit-resource": if (admin) resourceEditor(resource); break;
       case "new-user": if (admin) userEditor(); break;
+      case "edit-user": if (admin && user?.role === "user") userEditor(user); break;
+      case "reset-password": if (admin && user?.role === "user") passwordEditor(user); break;
+      case "toggle-user": if (admin && user?.role === "user") statusConfirmation(user); break;
+      case "confirm-status":
+        if (admin && user?.role === "user") {
+          button.disabled = busy = true;
+          await toggleUserStatus(user);
+        }
+        break;
+      case "refresh-activity":
+        if (admin) {
+          button.disabled = busy = true;
+          await refreshActivity(true);
+          renderApp();
+          notify("Actividad actualizada.");
+        }
+        break;
       case "delete-resource": if (admin && resource) confirmation("resource", resource); break;
       case "delete-user": if (admin && user?.role === "user") confirmation("user", user); break;
       case "confirm-resource":
@@ -438,14 +719,26 @@ document.addEventListener("click", async event => {
 });
 
 document.addEventListener("input", event => {
-  if (event.target.id !== "resource-search") return;
-  state.query = event.target.value;
-  document.querySelector("#results").innerHTML = renderResults();
+  if (event.target.id === "resource-search") {
+    state.query = event.target.value;
+    document.querySelector("#results").innerHTML = renderResults();
+  } else if (event.target.id === "user-search") {
+    state.userFilters.query = event.target.value;
+    document.querySelector("#user-results").innerHTML = userRowsMarkup();
+  }
+});
+
+document.addEventListener("change", event => {
+  const filterMap = { "user-role-filter": "role", "user-status-filter": "status", "user-area-filter": "area" };
+  const key = filterMap[event.target.id];
+  if (!key) return;
+  state.userFilters[key] = event.target.value;
+  document.querySelector("#user-results").innerHTML = userRowsMarkup();
 });
 
 document.addEventListener("submit", async event => {
   const form = event.target;
-  if (!["login-form", "resource-form", "user-form"].includes(form.id)) return;
+  if (!["login-form", "resource-form", "user-form", "password-form"].includes(form.id)) return;
   event.preventDefault();
   const send = form.querySelector('button[type="submit"]');
   if (send.disabled) return;
@@ -457,7 +750,8 @@ document.addEventListener("submit", async event => {
       await signIn(data.get("email"), data.get("password"));
     } else if (state.user?.role === "admin") {
       if (form.id === "resource-form") await saveResource(form);
-      else await createUser(form);
+      else if (form.id === "user-form") await createUser(form);
+      else await resetUserPassword(form);
     }
   } catch (error) {
     primaryError(form, error);
@@ -468,11 +762,15 @@ document.addEventListener("submit", async event => {
 
 async function start() {
   if (location.protocol !== "file:" && !location.hostname.endsWith(".github.io")) {
+    state.server = true;
     try {
       const health = await api("health");
-      state.server = health.mode === "server";
+      if (health.mode !== "server") throw new Error("Servicio no disponible.");
       state.demoServer = Boolean(health.demo);
-    } catch { /* Static hosts have no service endpoint. */ }
+    } catch {
+      loginView("La plataforma aún no responde. Vuelve a cargar la página en unos segundos.");
+      return;
+    }
   }
   try {
     if (state.server) {

@@ -11,24 +11,42 @@ import defaultResourcesImport from './docs/library.js';
 const APP_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DOCS_DIR = path.join(APP_ROOT, 'docs');
 const DEMO_MODE = process.argv.slice(2).includes('--demo');
-const ALLOWED_ARGS = new Set(['--demo', '--help']);
+const PROVISION_MODE = process.argv.slice(2).includes('--provision');
+const ALLOWED_ARGS = new Set(['--demo', '--provision', '--help']);
 const BODY_LIMIT_BYTES = 64 * 1024;
 const SESSION_COOKIE = 'unhia_session';
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
+const ACTIVITY_LIMIT = 200;
 const RESOURCE_AREAS = new Set(['docencia', 'estudio', 'investigacion']);
+const USER_AREAS = new Set(['', ...RESOURCE_AREAS]);
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 if (process.argv.slice(2).some((argument) => !ALLOWED_ARGS.has(argument))) {
-  console.error('Argumento no reconocido. Usa solamente --demo o --help.');
+  console.error('Argumento no reconocido. Usa solamente --demo, --provision o --help.');
+  process.exit(1);
+}
+
+if (DEMO_MODE && PROVISION_MODE) {
+  console.error('--provision solo puede usarse con una base SQLite real, sin --demo.');
+  process.exit(1);
+}
+
+if (DEMO_MODE && process.env.UNHIA_INITIAL_USERS) {
+  console.error('UNHIA_INITIAL_USERS solo puede usarse con una base SQLite real, sin --demo.');
   process.exit(1);
 }
 
 if (process.argv.includes('--help')) {
-  console.log(`Uso: node server.mjs [--demo]
+  console.log(`Uso: node server.mjs [--demo | --provision]
 
 Sin --demo, configura UNHIA_ADMIN_EMAIL y UNHIA_ADMIN_PASSWORD la primera vez.
+--provision crea, de forma idempotente, diez cuentas @unhia.local y termina sin
+abrir el servidor. Solo muestra las contraseñas de las cuentas recién creadas.
+No combines --provision con --demo ni con UNHIA_DB=:memory:.
 Variables opcionales: HOST, PORT, UNHIA_DB, UNHIA_ADMIN_NAME, UNHIA_ORIGIN,
-UNHIA_COOKIE_SECURE y UNHIA_TRUST_PROXY.`);
+UNHIA_COOKIE_SECURE, UNHIA_TRUST_PROXY y UNHIA_INITIAL_USERS. Esta última recibe
+una matriz JSON de hasta diez objetos {name,email,password,area} y se aplica una
+sola vez, sin mostrar contraseñas.`);
   process.exit(0);
 }
 
@@ -45,6 +63,11 @@ const COOKIE_SECURE = process.env.UNHIA_COOKIE_SECURE === '1'
 const TRUST_PROXY = process.env.UNHIA_TRUST_PROXY === '1';
 const CONFIGURED_ORIGINS = readConfiguredOrigins(process.env.UNHIA_ORIGIN);
 const DATABASE_PATH = resolveDatabasePath();
+
+if (PROVISION_MODE && DATABASE_PATH === ':memory:') {
+  console.error('--provision requiere una base SQLite persistente; UNHIA_DB no puede ser :memory:.');
+  process.exit(1);
+}
 
 class HttpError extends Error {
   constructor(status, message, headers = undefined) {
@@ -146,6 +169,18 @@ function cleanPassword(value, { creation = false } = {}) {
   return value;
 }
 
+function cleanUserArea(value, { optional = false } = {}) {
+  if (value === undefined && optional) return '';
+  if (typeof value !== 'string') {
+    throw new HttpError(400, 'El área del usuario debe ser texto.');
+  }
+  const area = value.trim().toLowerCase();
+  if (!USER_AREAS.has(area)) {
+    throw new HttpError(400, 'El área del usuario debe estar vacía o ser docencia, estudio o investigacion.');
+  }
+  return area;
+}
+
 function normalizeResourceInput(body) {
   if (!isPlainObject(body)) {
     throw new HttpError(400, 'El recurso debe enviarse como un objeto JSON.');
@@ -242,6 +277,23 @@ function sessionTokenHash(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
+function migrateUsersTable(database) {
+  const columns = new Set(database.prepare('PRAGMA table_info(users)').all().map((row) => row.name));
+  if (!columns.has('active')) {
+    database.exec(`
+      ALTER TABLE users
+      ADD COLUMN active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1));
+    `);
+  }
+  if (!columns.has('area')) {
+    database.exec(`
+      ALTER TABLE users
+      ADD COLUMN area TEXT NOT NULL DEFAULT ''
+      CHECK (area IN ('', 'docencia', 'estudio', 'investigacion'));
+    `);
+  }
+}
+
 function initializeDatabase() {
   const database = new DatabaseSync(DATABASE_PATH);
   database.exec('PRAGMA foreign_keys = ON;');
@@ -256,6 +308,9 @@ function initializeDatabase() {
       email TEXT NOT NULL UNIQUE COLLATE NOCASE,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role IN ('admin', 'user')),
+      active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+      area TEXT NOT NULL DEFAULT ''
+        CHECK (area IN ('', 'docencia', 'estudio', 'investigacion')),
       created_at INTEGER NOT NULL
     );
 
@@ -283,22 +338,47 @@ function initializeDatabase() {
       value TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS activity (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      actor TEXT NOT NULL,
+      action TEXT NOT NULL,
+      detail TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions(expires_at);
+    CREATE INDEX IF NOT EXISTS activity_created_idx ON activity(created_at DESC, id DESC);
   `);
+  migrateUsersTable(database);
   database.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
+  database.prepare(`
+    DELETE FROM activity
+    WHERE id NOT IN (SELECT id FROM activity ORDER BY id DESC LIMIT ?)
+  `).run(ACTIVITY_LIMIT);
   return database;
 }
 
 let db;
+let provisionedAccounts = null;
 try {
   db = initializeDatabase();
   seedResources();
   if (DEMO_MODE) seedDemoUsers();
-  else ensureRealAdministrator();
+  else {
+    ensureRealAdministrator();
+    initializeUsersFromEnvironment();
+    if (PROVISION_MODE) provisionedAccounts = provisionUsers();
+  }
 } catch (error) {
   if (db) db.close();
   console.error(`No se pudo iniciar UNHIA: ${error.message}`);
   process.exit(1);
+}
+
+if (PROVISION_MODE) {
+  console.log(JSON.stringify({ created: provisionedAccounts }, null, 2));
+  db.close();
+  process.exit(0);
 }
 
 function withTransaction(operation) {
@@ -352,12 +432,119 @@ function seedResources() {
   });
 }
 
-function insertUser({ name, email, password, role }) {
+function insertUser({ name, email, password, role, active = true, area = '' }) {
   const result = db.prepare(`
-    INSERT INTO users (name, email, password_hash, role, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(name, email, hashPassword(password), role, Date.now());
+    INSERT INTO users (name, email, password_hash, role, active, area, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(name, email, hashPassword(password), role, active ? 1 : 0, area, Date.now());
   return Number(result.lastInsertRowid);
+}
+
+function activityActor(user) {
+  return `${user.name} (${user.email})`;
+}
+
+function logActivity(actor, action, detail) {
+  db.prepare(`
+    INSERT INTO activity (actor, action, detail, created_at)
+    VALUES (?, ?, ?, ?)
+  `).run(actor, action, detail, Date.now());
+  db.prepare(`
+    DELETE FROM activity
+    WHERE id NOT IN (SELECT id FROM activity ORDER BY id DESC LIMIT ?)
+  `).run(ACTIVITY_LIMIT);
+}
+
+function provisionUsers() {
+  const plan = [
+    ['Usuario Estudio 01', 'estudio01@unhia.local', 'estudio'],
+    ['Usuario Estudio 02', 'estudio02@unhia.local', 'estudio'],
+    ['Usuario Estudio 03', 'estudio03@unhia.local', 'estudio'],
+    ['Usuario Estudio 04', 'estudio04@unhia.local', 'estudio'],
+    ['Usuario Docencia 01', 'docencia01@unhia.local', 'docencia'],
+    ['Usuario Docencia 02', 'docencia02@unhia.local', 'docencia'],
+    ['Usuario Docencia 03', 'docencia03@unhia.local', 'docencia'],
+    ['Usuario Investigación 01', 'investigacion01@unhia.local', 'investigacion'],
+    ['Usuario Investigación 02', 'investigacion02@unhia.local', 'investigacion'],
+    ['Usuario Investigación 03', 'investigacion03@unhia.local', 'investigacion'],
+  ];
+  const created = [];
+  withTransaction(() => {
+    for (const [name, email, area] of plan) {
+      if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) continue;
+      const password = `Uh-${randomBytes(15).toString('base64url')}`;
+      const id = insertUser({ name, email, password, role: 'user', area });
+      logActivity('Sistema de aprovisionamiento', 'user.provisioned', `Usuario #${id} creado: ${email} (${area}).`);
+      created.push({ name, email, password, area });
+    }
+  });
+  return created;
+}
+
+function readInitialUsersEnvironment() {
+  const raw = process.env.UNHIA_INITIAL_USERS;
+  if (raw === undefined) return null;
+  if (!raw.trim() || raw.length > 32 * 1024) {
+    throw new Error('UNHIA_INITIAL_USERS debe ser una matriz JSON válida de 1 a 10 usuarios.');
+  }
+
+  let source;
+  try {
+    source = JSON.parse(raw);
+  } catch {
+    throw new Error('UNHIA_INITIAL_USERS no contiene JSON válido.');
+  }
+  if (!Array.isArray(source) || source.length < 1 || source.length > 10) {
+    throw new Error('UNHIA_INITIAL_USERS debe contener entre 1 y 10 usuarios.');
+  }
+
+  const seenEmails = new Set();
+  return source.map((item, index) => {
+    if (!isPlainObject(item)) {
+      throw new Error(`El usuario inicial ${index + 1} no es un objeto válido.`);
+    }
+    const allowed = new Set(['name', 'email', 'password', 'area']);
+    if (Object.keys(item).some((key) => !allowed.has(key))) {
+      throw new Error(`El usuario inicial ${index + 1} contiene campos no permitidos.`);
+    }
+    const user = {
+      name: cleanText(item.name, `El nombre del usuario inicial ${index + 1}`, { min: 2, max: 100 }),
+      email: cleanEmail(item.email),
+      password: cleanPassword(item.password, { creation: true }),
+      area: cleanUserArea(item.area),
+    };
+    if (seenEmails.has(user.email)) {
+      throw new Error('UNHIA_INITIAL_USERS contiene correos duplicados.');
+    }
+    seenEmails.add(user.email);
+    return user;
+  });
+}
+
+function initializeUsersFromEnvironment() {
+  const marker = db.prepare("SELECT value FROM app_meta WHERE key = 'initial_users_seeded'").get();
+  if (marker) return;
+  const users = readInitialUsersEnvironment();
+  if (users === null) return;
+
+  withTransaction(() => {
+    const alreadyInitialized = db.prepare(`
+      SELECT value FROM app_meta WHERE key = 'initial_users_seeded'
+    `).get();
+    if (alreadyInitialized) return;
+    for (const user of users) {
+      if (db.prepare('SELECT id FROM users WHERE email = ?').get(user.email)) continue;
+      const id = insertUser({ ...user, role: 'user' });
+      logActivity(
+        'Sistema de inicialización',
+        'user.created',
+        `Usuario inicial #${id} creado: ${user.email}${user.area ? ` (${user.area})` : ''}.`,
+      );
+    }
+    db.prepare(`
+      INSERT INTO app_meta (key, value) VALUES ('initial_users_seeded', '1')
+    `).run();
+  });
 }
 
 function seedDemoUsers() {
@@ -375,6 +562,7 @@ function seedDemoUsers() {
       email: 'estudiante@unhia.demo',
       password: 'UsuarioDemo2026!',
       role: 'user',
+      area: 'estudio',
     });
   });
 }
@@ -410,6 +598,18 @@ function toUser(row) {
     name: row.name,
     email: row.email,
     role: row.role,
+    active: row.active !== 0,
+    area: row.area ?? '',
+  };
+}
+
+function toActivity(row) {
+  return {
+    id: Number(row.id),
+    actor: row.actor,
+    action: row.action,
+    detail: row.detail,
+    createdAt: new Date(row.created_at).toISOString(),
   };
 }
 
@@ -463,13 +663,13 @@ function findSession(request) {
   if (!token || !/^[A-Za-z0-9_-]{40,100}$/.test(token)) return null;
   const tokenHash = sessionTokenHash(token);
   const row = db.prepare(`
-    SELECT u.id, u.name, u.email, u.role, s.expires_at
+    SELECT u.id, u.name, u.email, u.role, u.active, u.area, s.expires_at
     FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ?
   `).get(tokenHash);
   if (!row) return null;
-  if (row.expires_at <= Date.now()) {
+  if (row.expires_at <= Date.now() || row.active === 0) {
     db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash);
     return null;
   }
@@ -596,6 +796,33 @@ function enforceWriteOrigin(request) {
   }
 }
 
+function normalizeUserPatch(body) {
+  const allowed = new Set(['active', 'area', 'name', 'password']);
+  const keys = Object.keys(body);
+  if (keys.length === 0) {
+    throw new HttpError(400, 'Envía al menos un campo para actualizar.');
+  }
+  if (keys.some((key) => !allowed.has(key))) {
+    throw new HttpError(400, 'Solo se pueden actualizar nombre, estado, área o contraseña.');
+  }
+
+  const patch = {};
+  if (Object.hasOwn(body, 'active')) {
+    if (typeof body.active !== 'boolean') {
+      throw new HttpError(400, 'El estado activo debe ser verdadero o falso.');
+    }
+    patch.active = body.active;
+  }
+  if (Object.hasOwn(body, 'area')) patch.area = cleanUserArea(body.area);
+  if (Object.hasOwn(body, 'name')) {
+    patch.name = cleanText(body.name, 'El nombre', { min: 2, max: 100 });
+  }
+  if (Object.hasOwn(body, 'password')) {
+    patch.password = cleanPassword(body.password, { creation: true });
+  }
+  return patch;
+}
+
 async function handleApi(request, response, pathname) {
   if (pathname === '/api/health') {
     if (request.method !== 'GET') methodNotAllowed(['GET']);
@@ -621,11 +848,14 @@ async function handleApi(request, response, pathname) {
       throw new HttpError(401, 'Correo o contraseña incorrectos.');
     }
     const row = db.prepare(`
-      SELECT id, name, email, role, password_hash FROM users WHERE email = ?
+      SELECT id, name, email, role, active, area, password_hash FROM users WHERE email = ?
     `).get(email);
     const valid = verifyPassword(password, row?.password_hash ?? DUMMY_PASSWORD_HASH);
     if (!row || !valid) {
       throw new HttpError(401, 'Correo o contraseña incorrectos.');
+    }
+    if (row.active === 0) {
+      throw new HttpError(403, 'La cuenta está suspendida. Contacta a la administración.');
     }
     const previousSession = findSession(request);
     if (previousSession) {
@@ -645,6 +875,19 @@ async function handleApi(request, response, pathname) {
     return;
   }
 
+  if (pathname === '/api/activity') {
+    if (request.method !== 'GET') methodNotAllowed(['GET']);
+    requireAdministrator(request);
+    const activity = db.prepare(`
+      SELECT id, actor, action, detail, created_at
+      FROM activity
+      ORDER BY id DESC
+      LIMIT ?
+    `).all(ACTIVITY_LIMIT).map(toActivity);
+    sendJson(response, 200, { activity });
+    return;
+  }
+
   if (pathname === '/api/resources') {
     if (request.method === 'GET') {
       requireUser(request);
@@ -656,25 +899,34 @@ async function handleApi(request, response, pathname) {
       return;
     }
     if (request.method === 'POST') {
-      requireAdministrator(request);
+      const actor = requireAdministrator(request);
       const resource = normalizeResourceInput(await readJsonBody(request));
       const now = Date.now();
-      const result = db.prepare(`
-        INSERT INTO resources
-          (area, type, title, description, steps_json, template, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        resource.area,
-        resource.type,
-        resource.title,
-        resource.description,
-        JSON.stringify(resource.steps),
-        resource.template,
-        now,
-        now,
-      );
+      const id = withTransaction(() => {
+        const result = db.prepare(`
+          INSERT INTO resources
+            (area, type, title, description, steps_json, template, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          resource.area,
+          resource.type,
+          resource.title,
+          resource.description,
+          JSON.stringify(resource.steps),
+          resource.template,
+          now,
+          now,
+        );
+        const resourceId = Number(result.lastInsertRowid);
+        logActivity(
+          activityActor(actor),
+          'resource.created',
+          `Recurso #${resourceId} creado: ${resource.title} (${resource.area}).`,
+        );
+        return resourceId;
+      });
       sendJson(response, 201, {
-        resource: { id: Number(result.lastInsertRowid), ...resource },
+        resource: { id, ...resource },
       });
       return;
     }
@@ -684,31 +936,46 @@ async function handleApi(request, response, pathname) {
   const resourceMatch = pathname.match(/^\/api\/resources\/([^/]+)$/);
   if (resourceMatch) {
     const id = parseId(resourceMatch[1]);
-    requireAdministrator(request);
+    const actor = requireAdministrator(request);
     if (request.method === 'PUT') {
       const resource = normalizeResourceInput(await readJsonBody(request));
-      const result = db.prepare(`
-        UPDATE resources
-        SET area = ?, type = ?, title = ?, description = ?, steps_json = ?,
-            template = ?, updated_at = ?
-        WHERE id = ?
-      `).run(
-        resource.area,
-        resource.type,
-        resource.title,
-        resource.description,
-        JSON.stringify(resource.steps),
-        resource.template,
-        Date.now(),
-        id,
-      );
-      if (result.changes === 0) throw new HttpError(404, 'El recurso no existe.');
+      withTransaction(() => {
+        const result = db.prepare(`
+          UPDATE resources
+          SET area = ?, type = ?, title = ?, description = ?, steps_json = ?,
+              template = ?, updated_at = ?
+          WHERE id = ?
+        `).run(
+          resource.area,
+          resource.type,
+          resource.title,
+          resource.description,
+          JSON.stringify(resource.steps),
+          resource.template,
+          Date.now(),
+          id,
+        );
+        if (result.changes === 0) throw new HttpError(404, 'El recurso no existe.');
+        logActivity(
+          activityActor(actor),
+          'resource.updated',
+          `Recurso #${id} actualizado: ${resource.title} (${resource.area}).`,
+        );
+      });
       sendJson(response, 200, { resource: { id, ...resource } });
       return;
     }
     if (request.method === 'DELETE') {
-      const result = db.prepare('DELETE FROM resources WHERE id = ?').run(id);
-      if (result.changes === 0) throw new HttpError(404, 'El recurso no existe.');
+      withTransaction(() => {
+        const existing = db.prepare('SELECT title, area FROM resources WHERE id = ?').get(id);
+        if (!existing) throw new HttpError(404, 'El recurso no existe.');
+        db.prepare('DELETE FROM resources WHERE id = ?').run(id);
+        logActivity(
+          activityActor(actor),
+          'resource.deleted',
+          `Recurso #${id} eliminado: ${existing.title} (${existing.area}).`,
+        );
+      });
       sendJson(response, 200, { ok: true });
       return;
     }
@@ -716,10 +983,12 @@ async function handleApi(request, response, pathname) {
   }
 
   if (pathname === '/api/users') {
-    requireAdministrator(request);
+    const actor = requireAdministrator(request);
     if (request.method === 'GET') {
       const users = db.prepare(`
-        SELECT id, name, email, role FROM users ORDER BY role, name COLLATE NOCASE, id
+        SELECT id, name, email, role, active, area
+        FROM users
+        ORDER BY role, name COLLATE NOCASE, id
       `).all().map(toUser);
       sendJson(response, 200, { users });
       return;
@@ -729,11 +998,22 @@ async function handleApi(request, response, pathname) {
       const name = cleanText(body.name, 'El nombre', { min: 2, max: 100 });
       const email = cleanEmail(body.email);
       const password = cleanPassword(body.password, { creation: true });
+      const area = cleanUserArea(body.area, { optional: true });
       if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) {
         throw new HttpError(409, 'Ya existe un usuario con ese correo electrónico.');
       }
-      const id = insertUser({ name, email, password, role: 'user' });
-      sendJson(response, 201, { user: { id, name, email, role: 'user' } });
+      const id = withTransaction(() => {
+        const userId = insertUser({ name, email, password, role: 'user', area });
+        logActivity(
+          activityActor(actor),
+          'user.created',
+          `Usuario #${userId} creado: ${email}${area ? ` (${area})` : ''}.`,
+        );
+        return userId;
+      });
+      sendJson(response, 201, {
+        user: { id, name, email, role: 'user', active: true, area },
+      });
       return;
     }
     methodNotAllowed(['GET', 'POST']);
@@ -741,17 +1021,99 @@ async function handleApi(request, response, pathname) {
 
   const userMatch = pathname.match(/^\/api\/users\/([^/]+)$/);
   if (userMatch) {
-    requireAdministrator(request);
-    if (request.method !== 'DELETE') methodNotAllowed(['DELETE']);
+    const actor = requireAdministrator(request);
     const id = parseId(userMatch[1]);
-    const target = db.prepare('SELECT role FROM users WHERE id = ?').get(id);
+    const target = db.prepare(`
+      SELECT id, name, email, role, active, area FROM users WHERE id = ?
+    `).get(id);
     if (!target) throw new HttpError(404, 'El usuario no existe.');
-    if (target.role === 'admin') {
-      throw new HttpError(400, 'No se puede eliminar una cuenta administradora.');
+
+    if (request.method === 'PATCH') {
+      const patch = normalizeUserPatch(await readJsonBody(request));
+      if (target.role === 'admin' && patch.active === false) {
+        throw new HttpError(400, 'No se puede suspender una cuenta administradora.');
+      }
+
+      const assignments = [];
+      const values = [];
+      const editedFields = [];
+      const statusChanged = patch.active !== undefined
+        && patch.active !== (target.active !== 0);
+      const passwordChanged = patch.password !== undefined;
+
+      if (patch.name !== undefined && patch.name !== target.name) {
+        assignments.push('name = ?');
+        values.push(patch.name);
+        editedFields.push('nombre');
+      }
+      if (patch.area !== undefined && patch.area !== target.area) {
+        assignments.push('area = ?');
+        values.push(patch.area);
+        editedFields.push('área');
+      }
+      if (statusChanged) {
+        assignments.push('active = ?');
+        values.push(patch.active ? 1 : 0);
+      }
+      if (passwordChanged) {
+        assignments.push('password_hash = ?');
+        values.push(hashPassword(patch.password));
+      }
+
+      const updated = withTransaction(() => {
+        if (assignments.length > 0) {
+          db.prepare(`UPDATE users SET ${assignments.join(', ')} WHERE id = ?`)
+            .run(...values, id);
+        }
+        if (patch.active === false || passwordChanged) {
+          db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+        }
+        if (editedFields.length > 0) {
+          logActivity(
+            activityActor(actor),
+            'user.updated',
+            `Usuario #${id} actualizado: ${target.email} (${editedFields.join(', ')}).`,
+          );
+        }
+        if (statusChanged) {
+          logActivity(
+            activityActor(actor),
+            'user.status',
+            `Usuario #${id} ${patch.active ? 'reactivado' : 'suspendido'}: ${target.email}.`,
+          );
+        }
+        if (passwordChanged) {
+          logActivity(
+            activityActor(actor),
+            'user.password',
+            `Contraseña restablecida para el usuario #${id}: ${target.email}.`,
+          );
+        }
+        return db.prepare(`
+          SELECT id, name, email, role, active, area FROM users WHERE id = ?
+        `).get(id);
+      });
+      sendJson(response, 200, { user: toUser(updated) });
+      return;
     }
-    db.prepare('DELETE FROM users WHERE id = ?').run(id);
-    sendJson(response, 200, { ok: true });
-    return;
+
+    if (request.method === 'DELETE') {
+      if (target.role === 'admin') {
+        throw new HttpError(400, 'No se puede eliminar una cuenta administradora.');
+      }
+      withTransaction(() => {
+        db.prepare('DELETE FROM users WHERE id = ?').run(id);
+        logActivity(
+          activityActor(actor),
+          'user.deleted',
+          `Usuario #${id} eliminado: ${target.email}.`,
+        );
+      });
+      sendJson(response, 200, { ok: true });
+      return;
+    }
+
+    methodNotAllowed(['PATCH', 'DELETE']);
   }
 
   throw new HttpError(404, 'La ruta API solicitada no existe.');

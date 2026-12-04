@@ -3,19 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#17392e">
-  <meta name="description" content="Guías y plantillas académicas de UNHIA para docencia, estudio e investigación.">
-  <title>UNHIA | Espacio académico</title>
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-  <link rel="stylesheet" href="./styles.css">
-  <script defer src="./library.js"></script>
-  <script defer src="./app.js"></script>
+  <meta name="theme-color" content="#0a201a">
+  <meta name="description" content="UNHIA acerca la inteligencia artificial al trabajo académico con guías y plantillas para enseñar, estudiar e investigar.">
+  <title>UNHIA | Inteligencia artificial al alcance de todos</title>
+  <link rel="icon" type="image/svg+xml" href="./logo.svg">
+  <link rel="stylesheet" href="./landing.css">
+  <script defer src="./landing.js"></script>
 </head>
-<body>
-  <a class="skip-link" href="#main-content">Saltar al contenido</a>
-  <div id="app"><main id="main-content" class="main-content" aria-busy="true">Abriendo UNHIA…</main></div>
-  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
-  <div id="toast" role="status" aria-live="polite" hidden></div>
-  <noscript>Activa JavaScript para abrir el espacio académico de UNHIA.</noscript>
+<body id="inicio">
+  <a class="skip" href="#proyecto">Saltar al contenido</a>
+  <header class="masthead">
+    <div class="nav-wrap wrap">
+      <a class="wordmark" href="./index.html" aria-label="UNHIA, inicio"><img src="./logo.svg" width="42" height="42" alt=""><strong>UNHIA</strong></a>
+      <nav class="site-nav" aria-label="Navegación principal">
+        <a href="#proyecto">El proyecto</a><a href="#areas">Áreas</a><a href="#guia">Cómo funciona</a>
+      </nav>
+      <a class="button outlined" href="./portal.html">Entrar al portal</a>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="hero-heading">
+      <img class="scene" src="./landing-hero.jpg" alt="" fetchpriority="high" width="1536" height="1024">
+      <div class="hero-content wrap">
+        <img class="hero-mark" src="./logo.svg" width="100" height="100" alt="">
+        <p class="hero-brand">UNHIA</p>
+        <h1 id="hero-heading">Inteligencia artificial<br> al alcance de todos.</h1>
+        <p>Un proyecto de Huancavelica para acercar la IA a estudiantes y docentes, con recursos adaptados a lo que necesitan <strong>enseñar, estudiar o investigar.</strong></p>
+        <div class="hero-actions"><a class="button primary" href="./portal.html">Explorar el portal</a><a class="button outlined" href="#proyecto">Conocer UNHIA</a></div>
+      </div>
+      <div class="scene-caption wrap"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> Paisaje inspirado en Huancavelica, Perú</div>
+    </section>
+
+    <section class="section intro wrap" id="proyecto" aria-labelledby="proyecto-title">
+      <div><p class="eyebrow">El proyecto</p><h2 id="proyecto-title">Una puerta de entrada a la IA para la comunidad académica.</h2></div>
+      <div class="intro-copy">
+        <p><strong>UNHIA significa Universidad y Nuevas Herramientas de Inteligencia Artificial.</strong> Nace como un emprendimiento universitario en Huancavelica para que el costo y la falta de orientación pesen menos al momento de usar la IA.</p>
+        <p>Buscamos ofrecer cuentas de IA económicamente accesibles y personalizadas según la actividad de cada persona. La primera versión reúne guías y plantillas organizadas por tareas concretas, desde preparar una sesión hasta planificar una tesis.</p>
+        <div class="values" aria-label="Prioridades de UNHIA"><span>Acceso económico</span><span>Recursos por actividad</span><span>Orientación paso a paso</span></div>
+      </div>
+    </section>
+
+    <section class="section areas" id="areas" aria-labelledby="areas-title">
+      <div class="wrap">
+        <div class="section-heading"><div><p class="eyebrow">Áreas de trabajo</p><h2 id="areas-title">¿En qué estás trabajando?</h2></div><p>Encuentra un punto de partida y adapta el recurso a tu clase, curso o proyecto.</p></div>
+        <div class="area-grid">
+          <article class="area-card teaching"><span class="area-icon"><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="3" y="4" width="22" height="16" rx="2"/><path d="M9 25l5-5 5 5M8 10h12M8 14h7"/></svg></span><h3>Docencia</h3><p>Prepara sesiones de aprendizaje, diseña exámenes con claves y construye rúbricas con criterios observables.</p><a class="card-link" href="./portal.html?area=docencia">Explorar Docencia</a></article>
+          <article class="area-card study"><span class="area-icon"><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="m2 11 12-6 12 6-12 6ZM7 14v6c3 4 11 4 14 0v-6m5-3v8"/></svg></span><h3>Estudio</h3><p>Convierte una consigna en un plan, estructura un informe y organiza la preparación de un examen.</p><a class="card-link" href="./portal.html?area=estudio">Explorar Estudio</a></article>
+          <article class="area-card research"><span class="area-icon"><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m18 18 7 7M9 12h6m-3-3v6"/></svg></span><h3>Investigación</h3><p>Delimita tu tema, formula preguntas y objetivos, organiza tus fuentes y diseña una ruta metodológica.</p><a class="card-link" href="./portal.html?area=investigacion">Explorar Investigación</a></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section guide wrap" id="guia" aria-labelledby="guide-title">
+      <div class="guide-copy"><p class="eyebrow">Cómo funciona</p><h2 id="guide-title">De la tarea a un primer borrador.</h2><p>Las guías te ayudan a organizar el trabajo. Tú aportas el contexto, revisas el contenido y decides cómo usarlo.</p><a class="button dark" href="./portal.html">Abrir la biblioteca</a></div>
+      <div class="guide-steps">
+        <article><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M4 5h8v8H4zm12 0h8v8h-8zM4 17h8v8H4zm12 0h8v8h-8z"/></svg><div><h3>Elige el área y la tarea</h3><p>Busca una guía sobre una sesión, un trabajo académico o una etapa de investigación.</p></div></article>
+        <article><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M6 3h11l5 5v17H6zm11 0v6h5M10 14h8m-8 5h8"/></svg><div><h3>Abre y adapta la plantilla</h3><p>Completa los campos con tu tema, nivel, asignatura, objetivos o requisitos de la consigna.</p></div></article>
+        <article><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M14 3v15m-5-5 5 5 5-5M4 19v5h20v-5"/></svg><div><h3>Revisa y descarga</h3><p>Comprueba los criterios y las fuentes. Guarda la guía o descarga su plantilla para seguir trabajando.</p></div></article>
+      </div>
+    </section>
+
+    <section class="section next" aria-labelledby="next-title">
+      <div class="wrap next-inner"><div><p class="eyebrow">Tu espacio académico</p><h2 id="next-title">Empieza por la tarea que tienes hoy.</h2><p>Explora las guías de UNHIA y encuentra una plantilla que puedas adaptar.</p></div><a class="button primary" href="./portal.html">Entrar al portal</a></div>
+    </section>
+  </main>
+  <footer class="footer"><div class="wrap"><a class="wordmark" href="#inicio"><img src="./logo.svg" width="34" height="34" alt=""><strong>UNHIA</strong></a><p>Emprendimiento educativo y tecnológico · Huancavelica, Perú</p><a href="./portal.html" data-demo-link hidden>Ver demostración</a><a href="#inicio">Volver al inicio</a></div></footer>
 </body>
 </html>
