@@ -346,6 +346,20 @@ function initializeDatabase() {
       created_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS account_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('new', 'renewal')),
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'closed')),
+      note TEXT NOT NULL DEFAULT '',
+      reply TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS account_requests_open_idx
+      ON account_requests(user_id, kind) WHERE status <> 'closed';
+    CREATE INDEX IF NOT EXISTS account_requests_user_idx ON account_requests(user_id, id DESC);
+
     CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions(expires_at);
     CREATE INDEX IF NOT EXISTS activity_created_idx ON activity(created_at DESC, id DESC);
   `);
@@ -823,7 +837,69 @@ function normalizeUserPatch(body) {
   return patch;
 }
 
+const ACCOUNT_REQUEST_SELECT = `SELECT r.*, u.name AS user_name, u.email AS user_email
+  FROM account_requests r JOIN users u ON u.id = r.user_id`;
+
+function accountRequestJson(row) {
+  return { id: String(row.id), userId: String(row.user_id), userName: row.user_name, userEmail: row.user_email,
+    kind: row.kind, status: row.status, note: row.note, reply: row.reply,
+    createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString() };
+}
+
+function requestText(value) {
+  if (value === undefined) return '';
+  if (typeof value !== 'string' || value.length > 400) throw new HttpError(400, 'Usa como máximo 400 caracteres.');
+  return value.trim();
+}
+
 async function handleApi(request, response, pathname) {
+  if (pathname === '/api/account-requests') {
+    const user = requireUser(request);
+    if (request.method === 'GET') {
+      const rows = user.role === 'admin'
+        ? db.prepare(`${ACCOUNT_REQUEST_SELECT} ORDER BY (r.status = 'closed'), r.id DESC`).all()
+        : db.prepare(`${ACCOUNT_REQUEST_SELECT} WHERE r.user_id = ? ORDER BY r.id DESC`).all(user.id);
+      sendJson(response, 200, { requests: rows.map(accountRequestJson) });
+      return;
+    }
+    if (request.method === 'POST') {
+      const body = await readJsonBody(request);
+      if (!['new', 'renewal'].includes(body.kind)) throw new HttpError(400, 'Selecciona una solicitud válida.');
+      const note = requestText(body.note);
+      let id;
+      withTransaction(() => {
+        if (db.prepare("SELECT 1 FROM account_requests WHERE user_id = ? AND kind = ? AND status <> 'closed'").get(user.id, body.kind)) {
+          throw new HttpError(409, 'Ya tienes una solicitud de este tipo sin resolver.');
+        }
+        const now = Date.now();
+        id = db.prepare('INSERT INTO account_requests (user_id, kind, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+          .run(user.id, body.kind, note, now, now).lastInsertRowid;
+      });
+      sendJson(response, 201, { request: accountRequestJson(db.prepare(`${ACCOUNT_REQUEST_SELECT} WHERE r.id = ?`).get(id)) });
+      return;
+    }
+    methodNotAllowed(['GET', 'POST']);
+  }
+
+  const accountRequestMatch = pathname.match(/^\/api\/account-requests\/(\d+)$/);
+  if (accountRequestMatch) {
+    if (request.method !== 'PATCH') methodNotAllowed(['PATCH']);
+    const admin = requireAdministrator(request);
+    const id = parseId(accountRequestMatch[1]);
+    const body = await readJsonBody(request);
+    if (!['reviewing', 'closed'].includes(body.status)) throw new HttpError(400, 'Selecciona un estado válido.');
+    const reply = requestText(body.reply);
+    withTransaction(() => {
+      const existing = db.prepare('SELECT status FROM account_requests WHERE id = ?').get(id);
+      if (!existing) throw new HttpError(404, 'No se encontró la solicitud.');
+      if (existing.status === 'closed') throw new HttpError(409, 'Esta solicitud ya está cerrada.');
+      db.prepare('UPDATE account_requests SET status = ?, reply = ?, updated_at = ? WHERE id = ?').run(body.status, reply, Date.now(), id);
+      logActivity(activityActor(admin), 'request.updated', `Se actualizó la solicitud de cuenta #${id}.`);
+    });
+    sendJson(response, 200, { request: accountRequestJson(db.prepare(`${ACCOUNT_REQUEST_SELECT} WHERE r.id = ?`).get(id)) });
+    return;
+  }
+
   if (pathname === '/api/support') {
     if (request.method === 'GET') {
       requireUser(request);

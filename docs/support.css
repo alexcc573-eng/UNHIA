@@ -56,8 +56,27 @@
 .support-link { width: fit-content; text-decoration: none; }
 .support-unavailable { color: #4a5c52; }
 
+.request-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.request-options .help-panel { display: flex; flex-direction: column; align-items: flex-start; }
+.request-options h2, .request-item h3 { margin: 0; }
+.request-options p { margin-block: .4rem 1rem; }
+.request-options .button { margin-top: auto; }
+.request-list { display: grid; gap: .75rem; }
+.request-item .admin-section-head { margin-bottom: .7rem; }
+.request-item .admin-section-head p { overflow-wrap: anywhere; }
+.request-reference { color: var(--muted, #4a5c52); font-size: .85em; }
+.request-status { white-space: nowrap; }
+.request-status[data-request-status="pending"] { background: #fff1cf; color: #694500; }
+.request-status[data-request-status="reviewing"] { background: #e8f1ff; color: #204477; }
+.request-status[data-request-status="closed"] { background: #ebf4ed; color: #23523a; }
+.request-text { overflow-wrap: anywhere; white-space: pre-wrap; }
+
 @media (max-width: 760px) {
-  .help-grid { grid-template-columns: 1fr; }
+  .help-grid, .request-options { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 420px) {
