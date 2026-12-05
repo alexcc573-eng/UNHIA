@@ -43,7 +43,7 @@
 }
 
 .help-message strong { font-size: .875rem; }
-.help-message p { margin: .25rem 0 0; }
+.help-message p { margin: .25rem 0 0; white-space: pre-line; }
 .help-message .button { margin-block-start: .65rem; }
 .help-suggestions { display: flex; flex-wrap: wrap; gap: .5rem; padding-block: .8rem; }
 .help-suggestions button { font-size: .875rem; }

@@ -396,9 +396,9 @@ function contactButton() {
 }
 
 function helpEntry({ question, answer }) {
-  const action = answer.page === "prompts" ? "Abrir Banco de prompts" : "Ver guías";
+  const action = { prompts: "Abrir Banco de prompts", biblioteca: "Ver guías", cuentas: "Abrir Cuentas de ChatGPT", guardados: "Ver Mis guardados", inicio: "Ir al inicio" }[answer.page];
   return `<div class="help-turn"><div class="help-message help-question"><strong>Tú</strong><p>${escapeHtml(question)}</p></div>
-    <div class="help-message"><strong>Asistente UNHIA</strong><p>${escapeHtml(answer.text)}</p>${answer.page ? `<button class="button secondary" type="button" data-action="page" data-page="${answer.page}">${action}</button>` : ""}${answer.contact ? contactButton() : ""}</div></div>`;
+    <div class="help-message"><strong>Asistente UNHIA</strong><p>${escapeHtml(answer.text)}</p>${action ? `<button class="button secondary" type="button" data-action="page" data-page="${escapeHtml(answer.page)}">${action}</button>` : ""}${answer.contact ? contactButton() : ""}</div></div>`;
 }
 
 function helpView() {
@@ -406,7 +406,7 @@ function helpView() {
   return `<div class="page-intro"><h1>Asistente de ayuda</h1><p>Recibe orientación rápida sobre el portal, tus actividades y el Banco de prompts.</p></div>
     <div class="help-grid"><section class="help-panel" aria-label="Chat con el asistente">
       <div id="help-log" class="help-log" role="log" aria-label="Conversación">
-        <div class="help-message"><strong>Asistente UNHIA</strong><p>Hola. Cuéntame qué necesitas resolver o elige una pregunta para empezar.</p></div>${state.helpMessages.map(helpEntry).join("")}</div>
+        <div class="help-message"><strong>Asistente UNHIA</strong><p>Hola. Pregúntame sobre tus actividades o tus solicitudes de ChatGPT. Si quieres ver un ejemplo, pídemelo después de mi respuesta.</p></div>${state.helpMessages.map(helpEntry).join("")}</div>
       <div class="help-suggestions" aria-label="Preguntas sugeridas">${choices.map((question, index) => `<button class="button secondary" type="button" data-action="help-suggestion" data-id="${index}">${escapeHtml(question)}</button>`).join("")}</div>
       <form id="help-form" class="help-form"><label class="field">Tu pregunta<input name="question" maxlength="500" placeholder="Ejemplo: ¿Cómo preparo una rúbrica?" required></label><button class="button primary" type="submit">Preguntar</button></form>
     </section><aside class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</aside></div>`;
@@ -417,7 +417,8 @@ function askHelp(value) {
   if (!question || !state.user) return;
   const log = root.querySelector("#help-log");
   if (!log) return;
-  const entry = { question, answer: window.UNHIA_SUPPORT.reply(question, personalArea()) };
+  const previousTopic = state.helpMessages.findLast(entry => entry.answer.topic)?.answer.topic;
+  const entry = { question, answer: window.UNHIA_SUPPORT.reply(question, personalArea(), previousTopic) };
   state.helpMessages.push(entry);
   if (state.helpMessages.length > 12) {
     state.helpMessages.shift();
