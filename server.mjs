@@ -294,6 +294,47 @@ function migrateUsersTable(database) {
   }
 }
 
+const ACCOUNT_REQUESTS_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS account_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('new', 'renewal', 'personal')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'closed')),
+    note TEXT NOT NULL DEFAULT '',
+    reply TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );`;
+
+function initializeAccountRequests(database) {
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const schema = database.prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'account_requests'").get();
+    if (schema && !schema.sql.includes("'personal'")) {
+      database.exec(`
+        ALTER TABLE account_requests RENAME TO old_account_requests;
+        ${ACCOUNT_REQUESTS_SCHEMA}
+        INSERT INTO account_requests (id, user_id, kind, status, note, reply, created_at, updated_at)
+          SELECT id, user_id, kind, status, note, reply, created_at, updated_at FROM old_account_requests;
+        DELETE FROM sqlite_sequence WHERE name = 'account_requests';
+        UPDATE sqlite_sequence SET name = 'account_requests' WHERE name = 'old_account_requests';
+        DROP TABLE old_account_requests;
+      `);
+    } else {
+      database.exec(ACCOUNT_REQUESTS_SCHEMA);
+    }
+    database.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS account_requests_open_idx
+        ON account_requests(user_id, kind) WHERE status <> 'closed';
+      CREATE INDEX IF NOT EXISTS account_requests_user_idx ON account_requests(user_id, id DESC);
+      COMMIT;
+    `);
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 function initializeDatabase() {
   const database = new DatabaseSync(DATABASE_PATH);
   database.exec('PRAGMA foreign_keys = ON;');
@@ -346,24 +387,11 @@ function initializeDatabase() {
       created_at INTEGER NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS account_requests (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      kind TEXT NOT NULL CHECK (kind IN ('new', 'renewal')),
-      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'closed')),
-      note TEXT NOT NULL DEFAULT '',
-      reply TEXT NOT NULL DEFAULT '',
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL
-    );
-    CREATE UNIQUE INDEX IF NOT EXISTS account_requests_open_idx
-      ON account_requests(user_id, kind) WHERE status <> 'closed';
-    CREATE INDEX IF NOT EXISTS account_requests_user_idx ON account_requests(user_id, id DESC);
-
     CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions(expires_at);
     CREATE INDEX IF NOT EXISTS activity_created_idx ON activity(created_at DESC, id DESC);
   `);
   migrateUsersTable(database);
+  initializeAccountRequests(database);
   database.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
   database.prepare(`
     DELETE FROM activity
@@ -864,7 +892,7 @@ async function handleApi(request, response, pathname) {
     }
     if (request.method === 'POST') {
       const body = await readJsonBody(request);
-      if (!['new', 'renewal'].includes(body.kind)) throw new HttpError(400, 'Selecciona una solicitud válida.');
+      if (!['new', 'renewal', 'personal'].includes(body.kind)) throw new HttpError(400, 'Selecciona una solicitud válida.');
       const note = requestText(body.note);
       let id;
       withTransaction(() => {

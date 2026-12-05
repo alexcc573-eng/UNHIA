@@ -432,12 +432,16 @@ function supportAdminView() {
     <form class="stack" id="support-form"><label class="field">WhatsApp con código de país<input name="whatsapp" type="tel" maxlength="40" value="${escapeHtml(state.supportNumber)}" placeholder="Ejemplo: +51 seguido de 9 dígitos"></label><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Guardar contacto</button></form></section>`;
 }
 
-const requestKinds = { new: "Cuenta nueva", renewal: "Renovación" };
+const requestKinds = {
+  new: { label: "Cuenta nueva", description: "Pide orientación para crear y configurar tu cuenta de ChatGPT.", action: "Pedir cuenta nueva" },
+  renewal: { label: "Renovación", description: "Pide ayuda para renovar la suscripción de tu cuenta de ChatGPT.", action: "Solicitar renovación" },
+  personal: { label: "Uso personal", description: "Solicita una cuenta individual de ChatGPT, de uso exclusivo para ti.", action: "Solicitar cuenta personal" },
+};
 const requestStatuses = { pending: "Pendiente", reviewing: "En revisión", closed: "Cerrada" };
 
 function requestCards(items, forAdmin) {
   if (!items.length) return `<div class="empty">${forAdmin ? "Todavía no hay solicitudes." : "Todavía no has enviado solicitudes."}</div>`;
-  return `<div class="request-list">${items.map(item => `<article class="help-panel request-item"><div class="admin-section-head"><div><h3>${escapeHtml(requestKinds[item.kind])} <span class="request-reference">#${escapeHtml(item.id)}</span></h3><p>${forAdmin ? `${escapeHtml(item.userName)} · ${escapeHtml(item.userEmail)} · ` : ""}${escapeHtml(formatDateTime(item.createdAt))}</p></div><span class="status-badge request-status" data-request-status="${escapeHtml(item.status)}">${escapeHtml(requestStatuses[item.status])}</span></div>
+  return `<div class="request-list">${items.map(item => `<article class="help-panel request-item"><div class="admin-section-head"><div><h3>${escapeHtml(requestKinds[item.kind]?.label ?? "Solicitud de ChatGPT")} <span class="request-reference">#${escapeHtml(item.id)}</span></h3><p>${forAdmin ? `${escapeHtml(item.userName)} · ${escapeHtml(item.userEmail)} · ` : ""}${escapeHtml(formatDateTime(item.createdAt))}</p></div><span class="status-badge request-status" data-request-status="${escapeHtml(item.status)}">${escapeHtml(requestStatuses[item.status])}</span></div>
     ${item.note ? `<p class="request-text"><strong>Comentario:</strong> ${escapeHtml(item.note)}</p>` : ""}${item.reply ? `<p class="request-text"><strong>Respuesta de UNHIA:</strong> ${escapeHtml(item.reply)}</p>` : ""}
     ${forAdmin && item.status !== "closed" ? `<button class="button secondary" type="button" data-action="review-request" data-id="${escapeHtml(item.id)}">Atender solicitud<span class="sr-only"> #${escapeHtml(item.id)}</span></button>` : ""}</article>`).join("")}</div>`;
 }
@@ -445,16 +449,17 @@ function requestCards(items, forAdmin) {
 function requestsView(forAdmin = false) {
   const items = (state.accountRequests ?? []).filter(item => forAdmin || item.userId === state.user.id);
   const unavailable = state.accountRequests === null;
-  const hasOpen = kind => items.some(item => item.kind === kind && item.status !== "closed");
-  return `${forAdmin ? '<div class="admin-section-head"><div><h2>Solicitudes de ChatGPT</h2><p>Revisa las solicitudes y deja una respuesta para el usuario.</p></div></div>' : `<div class="page-intro"><h1>Cuentas de ChatGPT</h1><p>Envía una solicitud para que el equipo de UNHIA te ayude con una cuenta nueva o con la renovación de tu suscripción.</p></div>
-    <div class="request-options"><article class="help-panel"><h2>Cuenta nueva</h2><p>Pide orientación para empezar a usar ChatGPT con una cuenta propia.</p><button class="button primary" type="button" data-action="new-request" data-id="new" ${hasOpen("new") || unavailable ? "disabled" : ""}>${hasOpen("new") ? "Solicitud en curso" : "Pedir cuenta nueva"}</button></article>
-    <article class="help-panel"><h2>Renovación</h2><p>Pide ayuda para renovar la suscripción de tu cuenta de ChatGPT.</p><button class="button primary" type="button" data-action="new-request" data-id="renewal" ${hasOpen("renewal") || unavailable ? "disabled" : ""}>${hasOpen("renewal") ? "Solicitud en curso" : "Solicitar renovación"}</button></article></div>
+  return `${forAdmin ? '<div class="admin-section-head"><div><h2>Solicitudes de ChatGPT</h2><p>Revisa las solicitudes y deja una respuesta para el usuario.</p></div></div>' : `<div class="page-intro"><h1>Cuentas de ChatGPT</h1><p>Elige el tipo de solicitud que quieres enviar al equipo de UNHIA.</p></div>
+    <div class="request-options">${Object.entries(requestKinds).map(([kind, { label, description, action }]) => {
+      const open = items.some(item => item.kind === kind && item.status !== "closed");
+      return `<article class="help-panel"><h2>${label}</h2><p>${description}</p><button class="button primary" type="button" data-action="new-request" data-id="${kind}" ${open || unavailable ? "disabled" : ""}>${open ? "Solicitud en curso" : action}</button></article>`;
+    }).join("")}</div>
     <p class="notice">Aquí registras el pedido para revisión. La solicitud no genera cobros ni cambia tu suscripción automáticamente.</p>`}
     <section class="section-block" aria-label="Historial de solicitudes"><div class="section-head"><h2>${forAdmin ? "Bandeja de solicitudes" : "Mis solicitudes"}</h2><button class="button secondary" type="button" data-action="refresh-requests">Actualizar</button></div>${unavailable ? '<div class="empty">No se pudieron cargar las solicitudes. Pulsa Actualizar para volver a intentarlo.</div>' : requestCards(items, forAdmin)}</section>`;
 }
 
 function requestEditor(kind, item = null) {
-  showDialog(item ? `Atender solicitud #${item.id}` : requestKinds[kind], `<form class="stack" id="${item ? "review-request-form" : "account-request-form"}" data-id="${escapeHtml(item?.id ?? kind)}">
+  showDialog(item ? `Atender solicitud #${item.id}` : requestKinds[kind].label, `<form class="stack" id="${item ? "review-request-form" : "account-request-form"}" data-id="${escapeHtml(item?.id ?? kind)}">
     ${item ? `<label class="field">Estado<select name="status"><option value="reviewing">En revisión</option><option value="closed">Cerrada</option></select></label><label class="field">Respuesta al usuario<textarea name="text" rows="4" maxlength="400">${escapeHtml(item.reply)}</textarea></label>` : '<label class="field">Comentario (opcional)<textarea name="text" rows="4" maxlength="400" placeholder="Cuéntanos qué necesitas."></textarea></label>'}
     <p>Evita incluir contraseñas, códigos de acceso o datos de pago.</p><p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Cancelar</button><button class="button primary" type="submit">${item ? "Guardar respuesta" : "Enviar solicitud"}</button></div></form>`);
 }
