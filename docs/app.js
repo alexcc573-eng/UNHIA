@@ -81,6 +81,7 @@ const state = {
   userFilters: { query: "", role: "", status: "", area: "" },
   promptFilters: { query: "", group: "", category: "", purpose: "", page: 1 },
   supportNumber: "", promotion: "", helpMessages: [], uniDraft: null,
+  uniAI: false, uniMode: "chat", uniHistory: [], uniPending: null,
   accountRequests: null,
 };
 
@@ -453,20 +454,23 @@ function contactButton() {
 }
 
 function helpEntry({ question, answer }) {
+  const input = `<div class="help-message help-question"><strong>Tú</strong><p>${escapeHtml(question)}</p></div>`;
+  if (!answer) return `<div class="help-turn" data-uni-pending>${input}<div class="help-message" role="status">Uni está preparando su respuesta…</div></div>`;
   const action = { prompts: "Abrir Banco de prompts", biblioteca: "Ver guías", cuentas: "Abrir Cuentas de ChatGPT", guardados: "Ver Mis guardados", inicio: "Ir al inicio", avisos: "Ver avisos y promociones" }[answer.page];
-  return `<div class="help-turn"><div class="help-message help-question"><strong>Tú</strong><p>${escapeHtml(question)}</p></div>
-    <div class="help-message${answer.prompt ? " uni-answer" : ""}"><strong>Uni</strong><p>${escapeHtml(answer.text)}</p>${answer.prompt ? `<section class="uni-prompt" aria-label="Prompt generado"><div class="uni-prompt-head"><strong>Prompt listo para usar</strong><button class="button secondary" type="button" data-action="uni-copy">Copiar prompt</button></div><pre tabindex="0" aria-label="Texto del prompt">${escapeHtml(answer.prompt)}</pre></section>` : ""}${action ? `<button class="button secondary" type="button" data-action="page" data-page="${escapeHtml(answer.page)}">${action}</button>` : ""}${answer.contact ? contactButton() : ""}</div></div>`;
+  return `<div class="help-turn">${input}
+    <div class="help-message${answer.prompt || answer.generated ? " uni-answer" : ""}"><strong>Uni</strong><p>${escapeHtml(answer.text)}</p>${answer.prompt ? `<section class="uni-prompt" aria-label="Prompt generado"><div class="uni-prompt-head"><strong>Prompt listo para usar</strong><button class="button secondary" type="button" data-action="uni-copy">Copiar prompt</button></div><pre tabindex="0" aria-label="Texto del prompt">${escapeHtml(answer.prompt)}</pre></section>` : ""}${action ? `<button class="button secondary" type="button" data-action="page" data-page="${escapeHtml(answer.page)}">${action}</button>` : ""}${answer.contact ? contactButton() : ""}${answer.retry ? `<button class="button secondary" type="button" data-uni-submit data-action="uni-retry" data-id="${answer.retry}">Reintentar</button>` : ""}</div></div>`;
 }
 
 function helpView() {
   return `<div class="page-intro uni-intro"><h1>Asistente Uni</h1><p>Crea prompts, resuelve dudas y encuentra lo que necesitas en UNHIA.</p></div>
     <div class="help-grid"><section class="help-panel" aria-label="Chat con Uni">
-      <header class="uni-header"><span class="uni-avatar" aria-hidden="true"><span class="uni-antenna"></span><span class="uni-face"><i></i><i></i><b></b></span><span class="uni-book"></span></span><div><h2>Uni</h2><p>Asistente de UNHIA</p></div><div class="uni-tools" ${state.uniDraft ? "" : "hidden"}><button class="button secondary" type="button" data-action="uni-start">Nuevo prompt</button><button class="button secondary" type="button" data-action="uni-stop">Salir del creador</button></div></header>
+      <header class="uni-header"><span class="uni-avatar" aria-hidden="true"><span class="uni-antenna"></span><span class="uni-face"><i></i><i></i><b></b></span><span class="uni-book"></span></span><div><h2>Uni</h2><p>${state.uniAI ? "Asistente con IA" : "Modo guiado · Asistente de UNHIA"}</p></div>${state.uniAI ? '<button class="button secondary uni-reset" type="button" data-uni-submit data-action="uni-new-chat">Nueva conversación</button>' : ""}<div class="uni-tools" ${inPromptMode() ? "" : "hidden"}><button class="button secondary" type="button" data-uni-submit data-action="uni-start">Nuevo prompt</button><button class="button secondary" type="button" data-uni-submit data-action="uni-stop">Salir del creador</button></div></header>
       <div id="help-log" class="help-log" role="log" aria-label="Conversación">
-        <div class="help-message"><strong>Uni</strong><p>¡Hola! Cuéntame, ¿qué vamos a crear hoy?</p></div>${state.helpMessages.map(helpEntry).join("")}</div>
-      <div class="uni-starters" data-uni-starters ${state.uniDraft?.goal || state.uniDraft?.hint ? "hidden" : ""} role="group" aria-label="Ideas para empezar">${uniStarters.map(([label, art], index) => `<button class="uni-starter" type="button" data-action="uni-suggestion" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div>
-      <form id="help-form" class="help-form"><label class="field">Tu mensaje<textarea name="question" rows="2" maxlength="1500" placeholder="Cuéntale a Uni qué necesitas…" required></textarea></label><button class="button primary" type="submit">Enviar</button></form>
-    </section><aside class="uni-side"><section class="help-panel help-contact"><h2>Cuentas y novedades</h2><div class="uni-faq">${uniInfo.map(([label, art], index) => `<button type="button" class="uni-starter" data-action="uni-info" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div></section><section class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</section></aside></div>`;
+        <div class="help-message"><strong>Uni</strong><p>${state.uniAI ? "¡Hola! Hazme una pregunta o cuéntame qué prompt quieres construir." : "¡Hola! Cuéntame, ¿qué vamos a crear hoy?"}</p></div>${state.helpMessages.map(helpEntry).join("")}${state.uniPending ? helpEntry(state.uniPending) : ""}</div>
+      <div class="uni-starters" data-uni-starters ${hideUniStarters() ? "hidden" : ""} role="group" aria-label="Ideas para empezar">${uniStarters.map(([label, art], index) => `<button class="uni-starter" type="button" data-uni-submit data-action="uni-suggestion" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div>
+      <form id="help-form" class="help-form"><label class="field">Tu mensaje<textarea name="question" rows="2" maxlength="6000" placeholder="Cuéntale a Uni qué necesitas…" required></textarea></label><button class="button primary" type="submit" data-uni-submit ${state.uniPending ? "disabled" : ""}>Enviar</button></form>
+      ${state.uniAI ? '<p class="uni-data-note">Para responder, Uni envía tus mensajes a OpenAI. Evita incluir contraseñas o datos personales sensibles.</p>' : ""}
+    </section><aside class="uni-side"><section class="help-panel help-contact"><h2>Cuentas y novedades</h2><div class="uni-faq">${uniInfo.map(([label, art], index) => `<button type="button" class="uni-starter" data-uni-submit data-action="uni-info" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div></section><section class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</section></aside></div>`;
 }
 
 const uniStarters = [
@@ -484,30 +488,81 @@ const uniInfo = [
   ["Ver promociones", "bell", "¿Hay promociones vigentes?"],
 ];
 
-function askHelp(value) {
-  const question = value.trim().slice(0, 1500);
-  if (!question || !state.user) return;
+function inPromptMode() {
+  return state.uniAI ? state.uniMode === "prompt" : Boolean(state.uniDraft);
+}
+
+function hideUniStarters() {
+  return state.uniAI ? inPromptMode() : Boolean(state.uniDraft?.goal || state.uniDraft?.hint);
+}
+
+function syncUniControls() {
+  const tools = root.querySelector(".uni-tools");
+  if (tools) tools.hidden = !inPromptMode();
+  const starters = root.querySelector("[data-uni-starters]");
+  if (starters) starters.hidden = hideUniStarters();
+  if (state.uniAI) root.querySelectorAll("[data-uni-submit]").forEach(button => { button.disabled = Boolean(state.uniPending); });
+}
+
+function appendHelpEntry(entry) {
+  const log = root.querySelector("#help-log");
+  state.helpMessages.push(entry);
+  if (state.helpMessages.length > 12) {
+    state.helpMessages.shift();
+    log?.querySelector(".help-turn")?.remove();
+  }
+  log?.insertAdjacentHTML("beforeend", helpEntry(entry));
+  if (log) log.scrollTop = log.scrollHeight;
+}
+
+async function askUniModel(question, options, log) {
+  if (options.reset) state.uniHistory = [];
+  const mode = options.mode ?? state.uniMode;
+  const messages = [...state.uniHistory, { role: "user", content: question }].slice(-9);
+  while (messages.reduce((size, message) => size + message.content.length, 0) > 18_000) messages.splice(0, 2);
+  const pending = { question };
+  state.uniMode = mode;
+  state.uniPending = pending;
+  log.insertAdjacentHTML("beforeend", helpEntry(pending));
+  log.scrollTop = log.scrollHeight;
+  syncUniControls();
+  let answer;
+  try {
+    ({ answer } = await api("uni", "POST", { mode, messages }));
+    answer.generated = true;
+  } catch (error) {
+    answer = { text: error.message || "Uni no pudo responder. Vuelve a intentarlo.", retry: mode };
+  }
+  if (state.uniPending !== pending || !state.user) return;
+  if (!answer.retry && !answer.incomplete) {
+    const content = [answer.text, answer.prompt].filter(Boolean).join("\n\n").slice(0, 11_000);
+    state.uniHistory = [...messages, { role: "assistant", content }].slice(-8);
+  }
+  state.uniPending = null;
+  root.querySelector("[data-uni-pending]")?.remove();
+  appendHelpEntry({ question, answer });
+  syncUniControls();
+}
+
+function askHelp(value, options = {}) {
+  const question = value.trim().slice(0, 6000);
+  if (!question || !state.user || state.uniPending) return;
   const log = root.querySelector("#help-log");
   if (!log) return;
   const previousTopic = state.helpMessages.findLast(entry => entry.answer.topic)?.answer.topic;
   const support = window.UNHIA_SUPPORT.reply(question, personalArea(), previousTopic);
   if (support.topic === "promotions" && state.promotion) support.text = state.promotion;
+  if (state.uniAI) {
+    if (!options.portal) return askUniModel(question, options, log);
+    appendHelpEntry({ question, answer: support });
+    return;
+  }
   const creative = window.UNHIA_UNI.generate(question, state.uniDraft, support.topic);
   if (creative) {
     state.uniDraft = creative.draft;
-    const tools = root.querySelector(".uni-tools");
-    if (tools) tools.hidden = !state.uniDraft;
-    const starters = root.querySelector("[data-uni-starters]");
-    if (starters) starters.hidden = Boolean(state.uniDraft?.goal || state.uniDraft?.hint);
+    syncUniControls();
   }
-  const entry = { question, answer: creative?.answer ?? support };
-  state.helpMessages.push(entry);
-  if (state.helpMessages.length > 12) {
-    state.helpMessages.shift();
-    log.querySelector(".help-turn")?.remove();
-  }
-  log.insertAdjacentHTML("beforeend", helpEntry(entry));
-  log.scrollTop = log.scrollHeight;
+  appendHelpEntry({ question, answer: creative?.answer ?? support });
 }
 
 function supportAdminView() {
@@ -610,6 +665,11 @@ function renderApp() {
         <button type="button" class="icon-button top-search" data-action="search" aria-label="Buscar en la biblioteca" title="Buscar en la biblioteca">${icon("search")}</button>
         <details class="profile-menu"><summary class="profile-button" aria-label="Menú de cuenta"><span class="avatar">${escapeHtml(initials)}</span><span class="profile-name"><strong>${escapeHtml(state.user.name)}</strong><small>${isAdmin ? "Administrador" : "Usuario"}</small></span>${icon("chevron")}</summary><div class="menu-panel"><button class="button quiet" type="button" data-action="logout">${icon("exit")}${demo ? "Cambiar cuenta" : "Cerrar sesión"}</button></div></details>
       </div></header><main id="main-content" tabindex="-1" class="main-content">${view}<footer class="portal-footer"><strong>UNHIA</strong><span>Espacio académico</span></footer></main></div></div>`;
+  if (state.page === "ayuda" && state.uniAI) {
+    syncUniControls();
+    const log = root.querySelector("#help-log");
+    log.scrollTop = log.scrollHeight;
+  }
 }
 
 let toastTimer;
@@ -679,16 +739,21 @@ function confirmation(kind, item) {
 async function loadSession(user) {
   state.helpMessages = [];
   state.uniDraft = null;
+  state.uniAI = false;
+  state.uniMode = "chat";
+  state.uniHistory = [];
+  state.uniPending = null;
   state.supportNumber = "";
   state.promotion = "";
   state.accountRequests = null;
   if (state.server) {
-    const [library, accounts, audit, support, requests] = await Promise.all([
+    const [library, accounts, audit, support, requests, uni] = await Promise.all([
       api("resources"),
       user.role === "admin" ? api("users") : null,
       user.role === "admin" ? api("activity").catch(() => ({ activity: [] })) : null,
       api("support").catch(() => null),
       getAccountRequests().catch(() => null),
+      api("uni").catch(() => null),
     ]);
     state.resources = library.resources.map(publicResource);
     state.users = (accounts?.users ?? []).map(publicAccount);
@@ -696,6 +761,7 @@ async function loadSession(user) {
     state.supportNumber = support?.whatsapp ?? "";
     state.promotion = support?.promotion ?? "";
     state.accountRequests = requests;
+    state.uniAI = uni?.enabled === true;
   } else {
     state.accountRequests = await getAccountRequests();
     state.supportNumber = readStorage("sessionStorage", "soporte-demo", "");
@@ -956,19 +1022,38 @@ document.addEventListener("click", async event => {
         const items = action === "uni-info" ? uniInfo : uniStarters;
         const question = items[Number(id)]?.[2];
         if (question) {
-          askHelp(question);
+          askHelp(question, action === "uni-info" ? { portal: true } : { mode: "prompt", reset: true });
           root.querySelector('#help-form textarea')?.focus();
         }
         break;
       }
       case "uni-start":
-        askHelp(state.uniDraft ? window.UNHIA_UNI.newQuestion : window.UNHIA_UNI.startQuestion);
+        askHelp(inPromptMode() ? window.UNHIA_UNI.newQuestion : window.UNHIA_UNI.startQuestion, { mode: "prompt", reset: true });
         root.querySelector('#help-form textarea')?.focus();
         break;
       case "uni-stop":
-        if (state.uniDraft) askHelp(window.UNHIA_UNI.stopQuestion);
+        if (state.uniPending) break;
+        if (state.uniAI) {
+          state.uniMode = "chat";
+          appendHelpEntry({ question: window.UNHIA_UNI.stopQuestion, answer: { text: "Puedes hacerme otra pregunta o volver a crear un prompt cuando quieras." } });
+          syncUniControls();
+        } else if (state.uniDraft) askHelp(window.UNHIA_UNI.stopQuestion);
         root.querySelector('#help-form textarea')?.focus();
         break;
+      case "uni-new-chat":
+        if (state.uniPending) break;
+        state.uniMode = "chat";
+        state.uniHistory = [];
+        state.helpMessages = [];
+        renderApp();
+        root.querySelector('#help-form textarea')?.focus();
+        break;
+      case "uni-retry": {
+        const question = button.closest(".help-turn")?.querySelector(".help-question p")?.textContent;
+        if (question) askHelp(question, { mode: id === "prompt" ? "prompt" : "chat" });
+        root.querySelector('#help-form textarea')?.focus();
+        break;
+      }
       case "uni-copy": {
         const text = button.closest(".uni-prompt")?.querySelector("pre")?.textContent;
         if (text) await copyTemplate(text, "Prompt copiado.");
@@ -1059,6 +1144,9 @@ document.addEventListener("click", async event => {
         if (state.server) await api("logout", "POST");
         writeStorage("sessionStorage", "sesion-demo", "logged-out");
         state.user = null;
+        state.uniPending = null;
+        state.uniHistory = [];
+        state.helpMessages = [];
         loginView();
         break;
       case "admin-tab":
@@ -1150,7 +1238,7 @@ document.addEventListener("submit", async event => {
   if (form.id === "help-form") {
     event.preventDefault();
     const input = form.elements.namedItem("question");
-    if (!input.value.trim()) return;
+    if (!input.value.trim() || state.uniPending) return;
     askHelp(input.value);
     form.reset();
     input.focus();

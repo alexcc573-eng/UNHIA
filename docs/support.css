@@ -140,6 +140,9 @@
 .uni-prompt-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
 .uni-prompt-head .button { margin: 0; }
 .uni-prompt pre { margin: .65rem 0 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.uni-data-note { margin: .65rem 0 0; color: #4a5c52; font-size: .875rem; }
+.uni-reset { margin-inline-start: auto; }
+.uni-tools:not([hidden]) { width: 100%; }
 
 .request-options {
   display: grid;

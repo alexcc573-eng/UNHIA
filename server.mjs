@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 import defaultResourcesImport from './docs/library.js';
+import { generateUniReply, parseUniRequest, uniConfigured } from './uni-ai.mjs';
 
 const APP_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DOCS_DIR = path.join(APP_ROOT, 'docs');
@@ -20,6 +21,7 @@ const ACTIVITY_LIMIT = 200;
 const RESOURCE_AREAS = new Set(['docencia', 'estudio', 'investigacion']);
 const USER_AREAS = new Set(['', ...RESOURCE_AREAS]);
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const uniInFlight = new Set();
 
 if (process.argv.slice(2).some((argument) => !ALLOWED_ARGS.has(argument))) {
   console.error('Argumento no reconocido. Usa solamente --demo, --provision o --help.');
@@ -377,6 +379,13 @@ function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS app_meta (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS uni_usage (
+      day TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      requests INTEGER NOT NULL,
+      PRIMARY KEY (day, subject)
     );
 
     CREATE TABLE IF NOT EXISTS activity (
@@ -880,7 +889,63 @@ function requestText(value) {
   return value.trim();
 }
 
+function reserveUniTurn(userId) {
+  const day = new Date().toISOString().slice(0, 10);
+  const count = db.prepare('SELECT requests FROM uni_usage WHERE day = ? AND subject = ?');
+  const record = db.prepare(`INSERT INTO uni_usage (day, subject, requests) VALUES (?, ?, 1)
+    ON CONFLICT (day, subject) DO UPDATE SET requests = requests + 1`);
+  withTransaction(() => {
+    if ((count.get(day, userId)?.requests ?? 0) >= 30) {
+      throw new HttpError(429, 'Has llegado a tu límite diario de consultas con IA. Puedes volver a usarla mañana.');
+    }
+    if ((count.get(day, '*')?.requests ?? 0) >= 200) {
+      throw new HttpError(429, 'UNHIA llegó al límite diario de consultas con IA. Vuelve a intentarlo mañana.');
+    }
+    db.prepare('DELETE FROM uni_usage WHERE day < ?').run(day);
+    record.run(day, userId);
+    record.run(day, '*');
+  });
+}
+
+async function handleUni(request, response) {
+  const user = requireUser(request);
+  const enabled = !DEMO_MODE && uniConfigured();
+  if (request.method === 'GET') {
+    sendJson(response, 200, { enabled });
+    return;
+  }
+  if (request.method !== 'POST') methodNotAllowed(['GET', 'POST']);
+  if (!enabled) throw new HttpError(503, 'Uni todavía está en modo guiado.');
+  const input = parseUniRequest(await readJsonBody(request));
+  if (!input) throw new HttpError(400, 'El mensaje o el historial es demasiado largo o tiene un formato inválido.');
+  const userId = String(user.id);
+  if (uniInFlight.has(userId) || uniInFlight.size >= 4) {
+    throw new HttpError(429, 'Uni está respondiendo otra consulta. Espera un momento y vuelve a intentarlo.');
+  }
+  reserveUniTurn(userId);
+  const cancellation = new AbortController();
+  const close = () => cancellation.abort();
+  response.once('close', close);
+  uniInFlight.add(userId);
+  try {
+    const identifier = createHash('sha256').update(`unhia-uni:${userId}`).digest('hex');
+    const answer = await generateUniReply(input, identifier, cancellation.signal);
+    if (!response.destroyed) sendJson(response, 200, { answer });
+  } catch (error) {
+    if (!response.destroyed) {
+      const message = error.name === 'TimeoutError'
+        ? 'Uni tardó demasiado. Intenta con una pregunta más concreta o vuelve a enviarla.'
+        : 'Uni no pudo obtener una respuesta de IA. Puedes volver a intentarlo.';
+      throw new HttpError(503, message);
+    }
+  } finally {
+    uniInFlight.delete(userId);
+    response.off('close', close);
+  }
+}
+
 async function handleApi(request, response, pathname) {
+  if (pathname === '/api/uni') return handleUni(request, response);
   if (pathname === '/api/account-requests') {
     const user = requireUser(request);
     if (request.method === 'GET') {
