@@ -87,7 +87,7 @@
       /^(?:(?:(?:yo )?(?:quiero|quisiera|necesito|me gustaria)\s+)?(?:que )?me (?:ayudes?|puedes ayudar|podrias ayudar)|ayudame)\s+(?:con\s+(?:(?:la\s+)?(?:creacion|elaboracion|redaccion|produccion)\s+de\s+)?|a\s+)?/,
       /^(?:(?:yo )?(?:quiero|quisiera|necesito|busco|me gustaria|puedes|podrias)\s+)?(?:que )?(?:me )?(?:(?:crea|crear|crearme|crees|generar?|generarme|generes|arma|armar|armarme|armes|hazme|haz|hacer|hagas|redacta|redactar|redactes|dame|darme|disena|disenar|disenes|prepara|preparar|prepares|elabora|elaborar|elabores|escribe|escribir|escribas)\s+)?(?:un\s+)?(?:buen\s+)?prompt(?:s)?(?:\s+(?:de|para|sobre)\s+|$)/,
       /^(?:quiero|quisiera|necesito|busco|me gustaria)\s+(?:que (?:me )?)?/,
-      /^(?:crea|generar?|crees|arma|armes|armar|disena|disenes|disenar|redacta|redactes|redactar|prepara|preparar|escribe|escribir|elabora|elaborar|hacer|hagas|haz(?:me)?)\s+/,
+      /^(?:crea|crear|generar?|crees|arma|armes|armar|disena|disenes|disenar|redacta|redactes|redactar|prepara|preparar|escribe|escribir|elabora|elaborar|hacer|hagas|haz(?:me)?)\s+/,
     ];
     let value = clean(input);
     for (const wrapper of wrappers) {
@@ -99,6 +99,16 @@
 
   function bareTask(value) {
     return !value || /^(?:un(?:a)?\s+)?(?:prompt(?:s)?|tarea|trabajo|imagen|ilustracion|foto|dibujo|logo|examen|rubrica|clase|sesion|presentacion|investigacion|programa|texto|correo|informe|video|algo)$/.test(normalize(value));
+  }
+
+  function clarify(hint) {
+    const key = normalize(hint);
+    if (image.test(key)) return "¿Qué quieres que aparezca en la imagen? Si ya tienes una idea, añade el estilo, el fondo o la orientación.";
+    if (/\bpresentacion\b/.test(key)) return "¿De qué tema será la presentación? Puedes indicar el público y cuántas diapositivas necesitas.";
+    if (/\binvestigacion\b/.test(key)) return "¿Qué tema quieres investigar y qué necesitas obtener? Puede ser una pregunta de investigación, un plan o una búsqueda de fuentes.";
+    if (/\bexamen\b/.test(key)) return "¿Qué tema y nivel quieres evaluar? Si ya lo sabes, dime cuántas preguntas necesitas y de qué tipo.";
+    if (/\bprograma\b/.test(key)) return "¿Qué debe hacer el programa? Si ya elegiste un lenguaje, dime cuál y qué datos debe recibir o producir.";
+    return "¿Qué quieres que haga la IA? Cuéntame el resultado que buscas y, si lo sabes, para quién es o en qué formato lo necesitas.";
   }
 
   function generate(question, draft, supportTopic) {
@@ -126,12 +136,13 @@
       const input = replace ? question.slice(replace[0].length) : restart ? "" : question;
       const [first, ...remaining] = input.split(/\n|;\s*/);
       let goal = objective(first);
-      if (next.hint && !bareTask(goal) && !image.test(normalize(goal))) goal = `${next.hint} sobre ${goal}`;
+      const hintedKind = normalize(next.hint).replace(/^un(?:a)?\s+/, "");
+      if (hintedKind && !bareTask(goal) && !normalize(goal).includes(hintedKind)) {
+        goal = `${next.hint} sobre ${goal.replace(/^(?:sobre|de|del)\s+/i, "")}`;
+      }
       if (bareTask(goal)) {
         if (goal && !prompt.test(normalize(goal))) next.hint = goal;
-        return { draft: next, answer: { text: image.test(normalize(next.hint))
-          ? "¿Qué quieres que aparezca en la imagen? Si ya tienes una idea, añade el estilo, el fondo o la orientación."
-          : "¿Qué quieres que haga la IA? Cuéntame el resultado que buscas y, si lo sabes, para quién es o en qué formato lo necesitas." } };
+        return { draft: next, answer: { text: clarify(next.hint) } };
       }
       next.goal = goal;
       next.hint = "";
