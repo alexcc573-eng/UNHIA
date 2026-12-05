@@ -29,11 +29,19 @@ Para emitir diez accesos individuales en una instalación nueva, ejecuta `node -
 
 Para alojar el portal con sesiones reales, el `Dockerfile` usa Node.js 24. Monta un disco persistente en `/data` o configura `UNHIA_DB` con una ruta persistente. Habilita HTTPS y configura `UNHIA_ORIGIN` con el dominio de acceso. La contraseña de administrador y la base de datos pertenecen al entorno privado del servidor.
 
-## Activar el asistente Uni con IA
+## Activar el asistente Masi con IA
 
-En Railway, guarda una clave de un [proyecto de la API de OpenAI](https://developers.openai.com/api/docs/quickstart) como variable secreta `OPENAI_API_KEY` del servicio **UNHIA Portal** y aplica el cambio. En una instalación local con cuentas reales, puedes guardarla en `.env`. Usa `UNHIA_AI_MODEL` solo si necesitas configurar otro modelo compatible con Responses API, salidas estructuradas y el nivel de razonamiento `low`. El modelo predeterminado es `gpt-6.2-sol`.
+En Railway, guarda las claves de los proveedores autorizados como variables secretas del servicio **UNHIA Portal** y aplica el cambio. En una instalación local con cuentas reales, puedes guardarlas en `.env`.
 
-Uni usa el contexto reciente de la conversación y entrega los prompts como texto listo para copiar. Los mensajes se mantienen en la pestaña y se envían al proveedor al pedir una respuesta con IA. UNHIA guarda únicamente contadores de uso para aplicar un límite de 30 consultas por usuario y 200 en el portal cada día (UTC). La demostración y el portal sin la clave usan el modo guiado.
+| Proveedor | Variable secreta | Modelo predeterminado |
+| --- | --- | --- |
+| [API de OpenAI](https://developers.openai.com/api/docs/quickstart) | `OPENAI_API_KEY` | `gpt-6.2-sol`, ajustable mediante `UNHIA_AI_MODEL` |
+| [API de Google Gemini](https://aistudio.google.com/docs/openai) | `GEMINI_API_KEY` | `gemini-4-hydrogen`, ajustable mediante `MASI_GEMINI_MODEL` |
+| [API de OpenRouter](https://openrouter.ai/docs/quickstart) | `OPENROUTER_API_KEY` | `openai/gpt-5-mini`, ajustable mediante `MASI_OPENROUTER_MODEL` |
+
+Masi prueba las conexiones habilitadas en ese orden y pasa a la siguiente ante errores explícitos de cuota, disponibilidad o configuración. Usa solo claves y modelos autorizados para atender al público de UNHIA. En OpenRouter, Masi exige salida estructurada y restringe la ruta por política de retención. Si faltan claves, ofrece el modo guiado. La instalación privada de FreeLLMAPI es opcional mediante `UNHIA_AI_BACKEND=freellmapi`, `UNHIA_FREELLMAPI_URL`, `UNHIA_FREELLMAPI_KEY` y un modelo autorizado en `UNHIA_AI_MODEL`.
+
+Los mensajes se mantienen en la pestaña y se envían al proveedor al pedir una respuesta. Cada cuenta recibe un cupo inicial de 120 000 tokens al mes, con un límite inicial de 1 500 000 tokens para el portal. **Administración → Créditos de Masi** permite ajustar ambos niveles. El cupo incluye tokens de entrada y salida, se renueva el primer día de cada mes en UTC y es un límite de uso dentro de UNHIA. Las cuotas y cargos externos se administran en cada proveedor. El servidor conserva los contadores y mantiene la protección diaria de 30 consultas por cuenta y 200 en el portal.
 
 ## Publicar la demostración en GitHub Pages
 

@@ -7,7 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 import defaultResourcesImport from './docs/library.js';
-import { generateUniReply, parseUniRequest, uniConfigured } from './uni-ai.mjs';
+import { generateUniReply, parseUniRequest, reserveInputTokens, uniProviders } from './uni-ai.mjs';
+import { initializeMasiCredits, readMasiBalance, reserveMasiCredits, setMasiLimit, settleMasiCredits } from './masi-credits.mjs';
 
 const APP_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DOCS_DIR = path.join(APP_ROOT, 'docs');
@@ -401,6 +402,7 @@ function initializeDatabase() {
   `);
   migrateUsersTable(database);
   initializeAccountRequests(database);
+  initializeMasiCredits(database);
   database.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
   database.prepare(`
     DELETE FROM activity
@@ -894,58 +896,103 @@ function reserveUniTurn(userId) {
   const count = db.prepare('SELECT requests FROM uni_usage WHERE day = ? AND subject = ?');
   const record = db.prepare(`INSERT INTO uni_usage (day, subject, requests) VALUES (?, ?, 1)
     ON CONFLICT (day, subject) DO UPDATE SET requests = requests + 1`);
-  withTransaction(() => {
-    if ((count.get(day, userId)?.requests ?? 0) >= 30) {
-      throw new HttpError(429, 'Has llegado a tu límite diario de consultas con IA. Puedes volver a usarla mañana.');
-    }
-    if ((count.get(day, '*')?.requests ?? 0) >= 200) {
-      throw new HttpError(429, 'UNHIA llegó al límite diario de consultas con IA. Vuelve a intentarlo mañana.');
-    }
-    db.prepare('DELETE FROM uni_usage WHERE day < ?').run(day);
-    record.run(day, userId);
-    record.run(day, '*');
-  });
+  if ((count.get(day, userId)?.requests ?? 0) >= 30) {
+    throw new HttpError(429, 'Has llegado al límite diario de consultas con IA. Puedes volver a usarla mañana.');
+  }
+  if ((count.get(day, '*')?.requests ?? 0) >= 200) {
+    throw new HttpError(429, 'UNHIA llegó al límite diario de consultas con IA. Vuelve a intentarlo mañana.');
+  }
+  db.prepare('DELETE FROM uni_usage WHERE day < ?').run(day);
+  record.run(day, userId);
+  record.run(day, '*');
 }
 
 async function handleUni(request, response) {
   const user = requireUser(request);
-  const enabled = !DEMO_MODE && uniConfigured();
+  const providers = DEMO_MODE ? [] : uniProviders();
+  const provider = providers[0] ?? null;
   if (request.method === 'GET') {
-    sendJson(response, 200, { enabled });
+    sendJson(response, 200, { enabled: Boolean(provider), provider, providers, balance: readMasiBalance(db, String(user.id)) });
     return;
   }
   if (request.method !== 'POST') methodNotAllowed(['GET', 'POST']);
-  if (!enabled) throw new HttpError(503, 'Uni todavía está en modo guiado.');
+  if (!provider) throw new HttpError(503, 'Masi todavía está en modo guiado.');
   const input = parseUniRequest(await readJsonBody(request));
   if (!input) throw new HttpError(400, 'El mensaje o el historial es demasiado largo o tiene un formato inválido.');
   const userId = String(user.id);
   if (uniInFlight.has(userId) || uniInFlight.size >= 4) {
-    throw new HttpError(429, 'Uni está respondiendo otra consulta. Espera un momento y vuelve a intentarlo.');
+    throw new HttpError(429, 'Masi está respondiendo otra consulta. Espera un momento y vuelve a intentarlo.');
   }
-  reserveUniTurn(userId);
+  const reservation = withTransaction(() => {
+    const credit = reserveMasiCredits(db, userId, reserveInputTokens(input));
+    if (!credit.blocked) reserveUniTurn(userId);
+    return credit;
+  });
+  if (reservation.blocked) {
+    throw new HttpError(429, reservation.blocked === 'user'
+      ? 'Tu saldo de Masi no alcanza para esta consulta. Prueba con un mensaje más corto o consulta a la administración.'
+      : 'El saldo general de Masi no alcanza para esta consulta. Prueba con un mensaje más corto o vuelve más tarde.');
+  }
   const cancellation = new AbortController();
   const close = () => cancellation.abort();
   response.once('close', close);
   uniInFlight.add(userId);
+  let answer;
+  let reportedTokens;
+  let uncertain = false;
   try {
     const identifier = createHash('sha256').update(`unhia-uni:${userId}`).digest('hex');
-    const answer = await generateUniReply(input, identifier, cancellation.signal);
-    if (!response.destroyed) sendJson(response, 200, { answer });
+    ({ tokens: reportedTokens, ...answer } = await generateUniReply(input, identifier, cancellation.signal, reservation.maxOutput));
   } catch (error) {
+    reportedTokens = error.reportedTokens;
+    uncertain = Boolean(error.uncertainUsage);
     if (!response.destroyed) {
       const message = error.name === 'TimeoutError'
-        ? 'Uni tardó demasiado. Intenta con una pregunta más concreta o vuelve a enviarla.'
-        : 'Uni no pudo obtener una respuesta de IA. Puedes volver a intentarlo.';
+        ? 'Masi tardó demasiado. Intenta con una pregunta más concreta o vuelve a enviarla.'
+        : 'Masi no pudo obtener una respuesta de IA. Puedes volver a intentarlo.';
       throw new HttpError(503, message);
     }
   } finally {
     uniInFlight.delete(userId);
     response.off('close', close);
+    const charged = withTransaction(() => settleMasiCredits(db, reservation.id, {
+      tokens: reportedTokens, delivered: Boolean(answer && !answer.incomplete && !response.destroyed),
+      uncertain: uncertain || Boolean(answer),
+    }));
+    if (answer && !response.destroyed) sendJson(response, 200, { answer, charged, balance: readMasiBalance(db, userId) });
   }
+}
+
+function creditAdminJson() {
+  const portal = readMasiBalance(db);
+  const accounts = db.prepare('SELECT id, name, email FROM users ORDER BY name COLLATE NOCASE').all().map(user => ({
+    ...user, id: String(user.id), ...readMasiBalance(db, String(user.id), portal.month),
+  }));
+  return { portal, accounts };
 }
 
 async function handleApi(request, response, pathname) {
   if (pathname === '/api/uni') return handleUni(request, response);
+  if (pathname === '/api/masi-credits') {
+    const admin = requireAdministrator(request);
+    if (request.method === 'PUT') {
+      const { userId, limit } = await readJsonBody(request);
+      if (!Number.isSafeInteger(limit) || limit < 0 || limit > 100_000_000) throw new HttpError(400, 'El cupo debe ser un número entero de 0 a 100 000 000.');
+      let subject = '*';
+      if (userId !== null) {
+        if (typeof userId !== 'string') throw new HttpError(400, 'Indica la cuenta cuyo cupo quieres cambiar.');
+        const id = parseId(userId);
+        if (!db.prepare('SELECT id FROM users WHERE id = ?').get(id)) throw new HttpError(404, 'No se encontró la cuenta.');
+        subject = String(id);
+      }
+      withTransaction(() => {
+        setMasiLimit(db, subject, limit);
+        logActivity(activityActor(admin), 'masi.limit', userId === null ? 'Se ajustó el cupo general de Masi.' : `Se ajustó el cupo de Masi de la cuenta #${subject}.`);
+      });
+    } else if (request.method !== 'GET') methodNotAllowed(['GET', 'PUT']);
+    sendJson(response, 200, creditAdminJson());
+    return;
+  }
   if (pathname === '/api/account-requests') {
     const user = requireUser(request);
     if (request.method === 'GET') {

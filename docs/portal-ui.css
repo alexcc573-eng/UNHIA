@@ -79,7 +79,7 @@
 .prompt-bookmark[aria-pressed="true"] .icon { fill: #b5d9c3; }
 #prompt-featured[hidden], .uni-starters[hidden] { display: none; }
 
-.help-grid > [aria-label="Chat con Uni"] { background: #f4f8f3; border-color: #d2e1d4; }
+.help-grid > [aria-label="Chat con Masi"] { background: #f4f8f3; border-color: #d2e1d4; }
 .uni-header .uni-avatar { background: #dceee2; }
 .uni-tools[hidden] { display: none; }
 .help-form .field textarea { min-height: 3.5rem; }

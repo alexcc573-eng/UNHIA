@@ -81,7 +81,8 @@ const state = {
   userFilters: { query: "", role: "", status: "", area: "" },
   promptFilters: { query: "", group: "", category: "", purpose: "", page: 1 },
   supportNumber: "", promotion: "", helpMessages: [], uniDraft: null,
-  uniAI: false, uniMode: "chat", uniHistory: [], uniPending: null,
+  uniAI: false, uniProviders: [], uniMode: "chat", uniHistory: [], uniPending: null,
+  masiBalance: null, masiAdmin: null,
   accountRequests: null,
 };
 
@@ -203,7 +204,7 @@ function homeView() {
   const preferred = areas[personalArea()];
   const links = [
     ["prompts", "sparkle", "Banco de prompts", `${availablePrompts().length} prompts para personalizar`],
-    ["ayuda", "robot", "Asistente Uni", "Crea tu propio prompt"],
+    ["ayuda", "robot", "Asistente Masi", "Crea tu propio prompt"],
     ["biblioteca", "library", "Biblioteca", "Guías para tus actividades"],
     ["guardados", "bookmark", "Mis guardados", "Tus recursos favoritos"],
     ["cuentas", "key", "Cuentas de ChatGPT", "Solicita una cuenta o renovación"],
@@ -226,7 +227,7 @@ function homeView() {
 }
 
 function announcementsView() {
-  return `<div class="page-intro"><h1>Avisos y promociones</h1></div><section class="help-panel announcement-panel" aria-labelledby="promotion-title"><span class="shortcut-icon">${icon("bell")}</span><h2 id="promotion-title">Promociones de UNHIA</h2><p>${escapeHtml(state.promotion || "Por el momento no hay promociones publicadas.")}</p><button class="button secondary" type="button" data-action="page" data-page="ayuda">Preguntar a Uni</button></section>`;
+  return `<div class="page-intro"><h1>Avisos y promociones</h1></div><section class="help-panel announcement-panel" aria-labelledby="promotion-title"><span class="shortcut-icon">${icon("bell")}</span><h2 id="promotion-title">Promociones de UNHIA</h2><p>${escapeHtml(state.promotion || "Por el momento no hay promociones publicadas.")}</p><button class="button secondary" type="button" data-action="page" data-page="ayuda">Preguntar a Masi</button></section>`;
 }
 
 function normalize(value) {
@@ -262,6 +263,7 @@ const activityLabels = {
   "request.updated": "Solicitud de ChatGPT revisada",
   "support.updated": "Contacto de ayuda actualizado",
   "promotion.updated": "Aviso de promociones actualizado",
+  "masi.limit": "Cupo de Masi actualizado",
   "user.created": "Cuenta creada", "user.updated": "Cuenta actualizada", "user.status": "Estado actualizado",
   "user.password": "Contraseña restablecida", "user.deleted": "Cuenta eliminada",
   "resource.created": "Recurso creado", "resource.updated": "Recurso actualizado", "resource.deleted": "Recurso eliminado",
@@ -455,22 +457,29 @@ function contactButton() {
 
 function helpEntry({ question, answer }) {
   const input = `<div class="help-message help-question"><strong>Tú</strong><p>${escapeHtml(question)}</p></div>`;
-  if (!answer) return `<div class="help-turn" data-uni-pending>${input}<div class="help-message" role="status">Uni está preparando su respuesta…</div></div>`;
+  if (!answer) return `<div class="help-turn" data-uni-pending>${input}<div class="help-message" role="status">Masi está preparando su respuesta…</div></div>`;
   const action = { prompts: "Abrir Banco de prompts", biblioteca: "Ver guías", cuentas: "Abrir Cuentas de ChatGPT", guardados: "Ver Mis guardados", inicio: "Ir al inicio", avisos: "Ver avisos y promociones" }[answer.page];
   return `<div class="help-turn">${input}
-    <div class="help-message${answer.prompt || answer.generated ? " uni-answer" : ""}"><strong>Uni</strong><p>${escapeHtml(answer.text)}</p>${answer.prompt ? `<section class="uni-prompt" aria-label="Prompt generado"><div class="uni-prompt-head"><strong>Prompt listo para usar</strong><button class="button secondary" type="button" data-action="uni-copy">Copiar prompt</button></div><pre tabindex="0" aria-label="Texto del prompt">${escapeHtml(answer.prompt)}</pre></section>` : ""}${action ? `<button class="button secondary" type="button" data-action="page" data-page="${escapeHtml(answer.page)}">${action}</button>` : ""}${answer.contact ? contactButton() : ""}${answer.retry ? `<button class="button secondary" type="button" data-uni-submit data-action="uni-retry" data-id="${answer.retry}">Reintentar</button>` : ""}</div></div>`;
+    <div class="help-message${answer.prompt || answer.generated ? " uni-answer" : ""}"><strong>Masi</strong><p>${escapeHtml(answer.text)}</p>${answer.prompt ? `<section class="uni-prompt" aria-label="Prompt generado"><div class="uni-prompt-head"><strong>Prompt listo para usar</strong><button class="button secondary" type="button" data-action="uni-copy">Copiar prompt</button></div><pre tabindex="0" aria-label="Texto del prompt">${escapeHtml(answer.prompt)}</pre></section>` : ""}${action ? `<button class="button secondary" type="button" data-action="page" data-page="${escapeHtml(answer.page)}">${action}</button>` : ""}${answer.contact ? contactButton() : ""}${answer.retry ? `<button class="button secondary" type="button" data-uni-submit data-action="uni-retry" data-id="${answer.retry}">Reintentar</button>` : ""}</div></div>`;
 }
 
 function helpView() {
-  return `<div class="page-intro uni-intro"><h1>Asistente Uni</h1><p>Crea prompts, resuelve dudas y encuentra lo que necesitas en UNHIA.</p></div>
-    <div class="help-grid"><section class="help-panel" aria-label="Chat con Uni">
-      <header class="uni-header"><span class="uni-avatar" aria-hidden="true"><span class="uni-antenna"></span><span class="uni-face"><i></i><i></i><b></b></span><span class="uni-book"></span></span><div><h2>Uni</h2><p>${state.uniAI ? "Asistente con IA" : "Modo guiado · Asistente de UNHIA"}</p></div>${state.uniAI ? '<button class="button secondary uni-reset" type="button" data-uni-submit data-action="uni-new-chat">Nueva conversación</button>' : ""}<div class="uni-tools" ${inPromptMode() ? "" : "hidden"}><button class="button secondary" type="button" data-uni-submit data-action="uni-start">Nuevo prompt</button><button class="button secondary" type="button" data-uni-submit data-action="uni-stop">Salir del creador</button></div></header>
+  return `<div class="page-intro uni-intro"><h1>Asistente Masi</h1><p>Crea prompts, resuelve dudas y encuentra lo que necesitas en UNHIA.</p></div>
+    <div class="help-grid"><section class="help-panel" aria-label="Chat con Masi">
+      <header class="uni-header"><span class="uni-avatar" aria-hidden="true"><span class="uni-antenna"></span><span class="uni-face"><i></i><i></i><b></b></span><span class="uni-book"></span></span><div><h2>Masi</h2><p>${state.uniAI ? "Asistente con IA" : "Modo guiado · Asistente de UNHIA"}</p></div>${state.uniAI ? '<button class="button secondary uni-reset" type="button" data-uni-submit data-action="uni-new-chat">Nueva conversación</button>' : ""}<div class="uni-tools" ${inPromptMode() ? "" : "hidden"}><button class="button secondary" type="button" data-uni-submit data-action="uni-start">Nuevo prompt</button><button class="button secondary" type="button" data-uni-submit data-action="uni-stop">Salir del creador</button></div></header>
       <div id="help-log" class="help-log" role="log" aria-label="Conversación">
-        <div class="help-message"><strong>Uni</strong><p>${state.uniAI ? "¡Hola! Hazme una pregunta o cuéntame qué prompt quieres construir." : "¡Hola! Cuéntame, ¿qué vamos a crear hoy?"}</p></div>${state.helpMessages.map(helpEntry).join("")}${state.uniPending ? helpEntry(state.uniPending) : ""}</div>
+        <div class="help-message"><strong>Masi</strong><p>${state.uniAI ? "¡Hola! Hazme una pregunta o cuéntame qué prompt quieres construir." : "¡Hola! Cuéntame, ¿qué vamos a crear hoy?"}</p></div>${state.helpMessages.map(helpEntry).join("")}${state.uniPending ? helpEntry(state.uniPending) : ""}</div>
       <div class="uni-starters" data-uni-starters ${hideUniStarters() ? "hidden" : ""} role="group" aria-label="Ideas para empezar">${uniStarters.map(([label, art], index) => `<button class="uni-starter" type="button" data-uni-submit data-action="uni-suggestion" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div>
-      <form id="help-form" class="help-form"><label class="field">Tu mensaje<textarea name="question" rows="2" maxlength="6000" placeholder="Cuéntale a Uni qué necesitas…" required></textarea></label><button class="button primary" type="submit" data-uni-submit ${state.uniPending ? "disabled" : ""}>Enviar</button></form>
-      ${state.uniAI ? '<p class="uni-data-note">Para responder, Uni envía tus mensajes a OpenAI. Evita incluir contraseñas o datos personales sensibles.</p>' : ""}
-    </section><aside class="uni-side"><section class="help-panel help-contact"><h2>Cuentas y novedades</h2><div class="uni-faq">${uniInfo.map(([label, art], index) => `<button type="button" class="uni-starter" data-uni-submit data-action="uni-info" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div></section><section class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</section></aside></div>`;
+      <form id="help-form" class="help-form"><label class="field">Tu mensaje<textarea name="question" rows="2" maxlength="6000" placeholder="Cuéntale a Masi qué necesitas…" required></textarea></label><button class="button primary" type="submit" data-uni-submit ${state.uniPending ? "disabled" : ""}>Enviar</button></form>
+      ${state.uniAI ? `<p class="uni-data-note">Para responder, Masi envía tus mensajes a uno de los proveedores habilitados (${escapeHtml(state.uniProviders.map(name => ({ openai: "OpenAI", gemini: "Google Gemini", openrouter: "OpenRouter", freellmapi: "FreeLLMAPI" }[name] ?? name)).join(", "))}). Evita incluir datos personales sensibles.</p>` : ""}
+    </section><aside class="uni-side">${state.masiBalance ? `<section class="help-panel help-contact" id="masi-balance" aria-live="polite">${masiBalanceMarkup()}</section>` : ""}<section class="help-panel help-contact"><h2>Cuentas y novedades</h2><div class="uni-faq">${uniInfo.map(([label, art], index) => `<button type="button" class="uni-starter" data-uni-submit data-action="uni-info" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div></section><section class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</section></aside></div>`;
+}
+
+function tokenCount(tokens) { return Number(tokens).toLocaleString("es-PE"); }
+
+function masiBalanceMarkup() {
+  const { available, limit } = state.masiBalance;
+  return `<h2>Créditos de Masi</h2><p><strong>${tokenCount(available)}</strong> de ${tokenCount(limit)} tokens disponibles este mes.</p>${state.uniAI ? "" : '<p>Tu cupo está asignado. La IA está pendiente de activación.</p>'}`;
 }
 
 const uniStarters = [
@@ -528,10 +537,17 @@ async function askUniModel(question, options, log) {
   syncUniControls();
   let answer;
   try {
-    ({ answer } = await api("uni", "POST", { mode, messages }));
+    const result = await api("uni", "POST", { mode, messages });
+    if (state.uniPending !== pending || !state.user) return;
+    ({ answer } = result);
+    if (result.balance) {
+      state.masiBalance = result.balance;
+      const panel = root.querySelector("#masi-balance");
+      if (panel) panel.innerHTML = masiBalanceMarkup();
+    }
     answer.generated = true;
   } catch (error) {
-    answer = { text: error.message || "Uni no pudo responder. Vuelve a intentarlo.", retry: mode };
+    answer = { text: error.message || "Masi no pudo responder. Vuelve a intentarlo.", retry: mode };
   }
   if (state.uniPending !== pending || !state.user) return;
   if (!answer.retry && !answer.incomplete) {
@@ -568,7 +584,7 @@ function askHelp(value, options = {}) {
 function supportAdminView() {
   return `<section class="help-panel help-settings" aria-labelledby="support-settings-title"><h2 id="support-settings-title">Contacto del asesor</h2><p>El número aparecerá como botón de contacto en el asistente. Déjalo vacío para desactivar ese botón.</p>
     <form class="stack" id="support-form"><label class="field">WhatsApp con código de país<input name="whatsapp" type="tel" maxlength="40" value="${escapeHtml(state.supportNumber)}" placeholder="Ejemplo: +51 seguido de 9 dígitos"></label><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Guardar contacto</button></form></section>
-    <section class="help-panel help-settings section-block" aria-labelledby="promotion-settings-title"><h2 id="promotion-settings-title">Promoción publicada</h2><p>El aviso aparecerá en el portal y Uni podrá compartirlo. Deja el texto vacío para retirarlo.</p><form class="stack" id="promotion-form"><label class="field">Texto del aviso<textarea name="promotion" rows="4" maxlength="500">${escapeHtml(state.promotion)}</textarea></label><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Guardar aviso</button></form></section>`;
+    <section class="help-panel help-settings section-block" aria-labelledby="promotion-settings-title"><h2 id="promotion-settings-title">Promoción publicada</h2><p>El aviso aparecerá en el portal y Masi podrá compartirlo. Deja el texto vacío para retirarlo.</p><form class="stack" id="promotion-form"><label class="field">Texto del aviso<textarea name="promotion" rows="4" maxlength="500">${escapeHtml(state.promotion)}</textarea></label><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Guardar aviso</button></form></section>`;
 }
 
 const requestKinds = {
@@ -637,15 +653,37 @@ async function submitAccountRequest(form) {
 }
 
 function adminView() {
-  const allowedTabs = ["overview", "resources", "users", "requests", "activity", "support"];
+  const allowedTabs = ["overview", "resources", "users", "requests", "credits", "activity", "support"];
   if (!allowedTabs.includes(state.adminTab)) state.adminTab = "overview";
-  const tabs = [["overview", "Resumen"], ["resources", "Recursos"], ["users", "Usuarios"], ["requests", "Solicitudes"], ["activity", "Actividad"], ["support", "Contacto y avisos"]];
+  const tabs = [["overview", "Resumen"], ["resources", "Recursos"], ["users", "Usuarios"], ["requests", "Solicitudes"], ["credits", "Créditos de Masi"], ["activity", "Actividad"], ["support", "Contacto y avisos"]];
   const content = state.adminTab === "overview" ? adminOverviewView()
     : state.adminTab === "resources" ? adminResourcesView()
-      : state.adminTab === "users" ? adminUsersView() : state.adminTab === "support" ? supportAdminView() : state.adminTab === "requests" ? requestsView(true) : adminActivityView();
+      : state.adminTab === "users" ? adminUsersView() : state.adminTab === "support" ? supportAdminView() : state.adminTab === "requests" ? requestsView(true) : state.adminTab === "credits" ? masiCreditsView() : adminActivityView();
   const demoNotice = isDemoMode() ? `<div class="notice demo-notice">${icon("shield")}<div><strong>Panel de demostración</strong><p>${state.server ? "Este entorno usa datos ficticios y no debe emplearse para cuentas reales." : "Los cambios se guardan solo durante esta sesión del navegador y no crean cuentas reales."}</p></div></div>` : "";
   return `<div class="page-intro admin-intro"><div><span class="eyebrow">Control del portal</span><h1>Administración</h1><p>Gestiona la biblioteca, las personas usuarias y el historial de cambios.</p></div></div>${demoNotice}
     <div class="admin-tabs-bar"><div class="tabs" role="tablist" aria-label="Secciones administrativas">${tabs.map(([id, label]) => `<button type="button" class="tab" role="tab" data-action="admin-tab" data-id="${id}" aria-selected="${state.adminTab === id}" aria-pressed="${state.adminTab === id}">${label}</button>`).join("")}</div></div>${content}`;
+}
+
+function masiCreditsView() {
+  if (!state.server) return '<p class="notice">La administración de créditos está disponible en el portal con cuentas reales.</p>';
+  const data = state.masiAdmin;
+  if (!data) return '<section class="admin-panel"><h2>Créditos de Masi</h2><button type="button" class="button secondary" data-action="refresh-masi">Cargar cupos</button></section>';
+  const { portal, accounts } = data;
+  return `<section class="admin-panel"><div class="panel-head"><div><h2>Cupo general</h2><p>${tokenCount(portal.used)} tokens consumidos de ${tokenCount(portal.limit)} este mes. Los cupos se renuevan el primer día del mes en horario UTC.</p></div><button class="button secondary" type="button" data-action="edit-masi-limit" data-id="portal">Editar cupo general</button></div></section>
+    <section class="section-block admin-panel"><div class="panel-head"><h2>Cupos por cuenta</h2><button type="button" class="button secondary" data-action="refresh-masi">Actualizar</button></div><div class="table-wrap"><table><caption class="sr-only">Cupos de Masi en tokens</caption><thead><tr><th scope="col">Cuenta</th><th scope="col">Cupo mensual</th><th scope="col">Consumo</th><th scope="col">Disponible</th><th scope="col">Acciones</th></tr></thead><tbody>${accounts.map(account => `<tr><th scope="row">${escapeHtml(account.name)}<br><small>${escapeHtml(account.email)}</small></th><td>${tokenCount(account.limit)}</td><td>${tokenCount(account.used)}</td><td>${tokenCount(account.available)}</td><td><button type="button" class="button secondary" data-action="edit-masi-limit" data-id="${escapeHtml(account.id)}">Editar<span class="sr-only"> cupo de ${escapeHtml(account.name)}</span></button></td></tr>`).join("")}</tbody></table></div></section>`;
+}
+
+async function refreshMasiCredits() {
+  if (!state.server || state.user?.role !== "admin") return;
+  const who = state.user;
+  const data = await api("masi-credits");
+  if (state.user === who) state.masiAdmin = data;
+}
+
+function showMasiLimitEditor(id) {
+  const item = id === "portal" ? state.masiAdmin?.portal : state.masiAdmin?.accounts.find(account => account.id === id);
+  if (!item) return;
+  showDialog(id === "portal" ? "Editar cupo general" : `Editar cupo de ${item.name}`, `<form id="masi-limit-form" class="stack" data-id="${escapeHtml(id)}"><label class="field">Cupo mensual en tokens<input type="number" name="limit" min="0" max="100000000" step="1" required value="${item.limit}"></label><p>El consumo de este mes se mantiene al ajustar el cupo.</p><p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Cancelar</button><button class="button primary" type="submit">Guardar cupo</button></div></form>`);
 }
 
 function renderApp() {
@@ -653,15 +691,15 @@ function renderApp() {
   const isAdmin = state.user.role === "admin";
   const demo = !state.server || state.demoServer;
   const area = personalArea();
-  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", cuentas: "Cuentas de ChatGPT", ayuda: "Asistente Uni", guardados: "Mis guardados", avisos: "Avisos y promociones", admin: "Administración" };
+  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", cuentas: "Cuentas de ChatGPT", ayuda: "Asistente Masi", guardados: "Mis guardados", avisos: "Avisos y promociones", admin: "Administración" };
   const initials = state.user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
   const view = state.page === "inicio" ? homeView() : state.page === "admin" ? adminView() : state.page === "prompts" ? promptBankView() : state.page === "cuentas" ? requestsView() : state.page === "ayuda" ? helpView() : state.page === "avisos" ? announcementsView() : libraryView();
   root.innerHTML = `<div class="shell"><aside class="sidebar">${brand()}
-    <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Banco de prompts", "prompts", "sparkle")}${pageButton("Asistente Uni", "ayuda", "robot")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Cuentas de ChatGPT", "cuentas", "key")}${pageButton("Avisos y promociones", "avisos", "bell")}
+    <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Banco de prompts", "prompts", "sparkle")}${pageButton("Asistente Masi", "ayuda", "robot")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Cuentas de ChatGPT", "cuentas", "key")}${pageButton("Avisos y promociones", "avisos", "bell")}
     <span class="nav-label">${area ? "Mi área" : "Áreas de trabajo"}</span>${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? `<span class="nav-label">Gestión</span>${pageButton("Administración", "admin", "shield")}` : ""}</nav>
     <details class="portal-mobile-menu"><summary class="button secondary">${icon("menu")} Menú</summary><nav aria-label="Más secciones">${pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Avisos y promociones", "avisos", "bell")}${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? pageButton("Administración", "admin", "shield") : ""}<a class="nav-link" href="./index.html">${icon("globe")} Volver a la portada</a></nav></details>
     <div class="sidebar-bottom"><a class="nav-link portal-home-link" href="./index.html">${icon("globe")}<span>Volver a la portada</span></a><div class="side-note">${icon("sparkle")}<div><strong>IA al alcance de todos</strong><span>Recursos para la comunidad académica.</span></div></div></div></aside>
-    <nav class="portal-mobile-nav" aria-label="Navegación rápida">${pageButton("Inicio", "inicio", "home")}${pageButton("Prompts", "prompts", "sparkle")}${pageButton("Uni", "ayuda", "robot")}${pageButton("Cuentas", "cuentas", "key")}</nav><div class="workspace"><header class="topbar"><div class="topbar-title"><span>Mi espacio</span><span aria-hidden="true">/</span><strong>${titles[state.page]}</strong></div><div class="top-actions">${demo ? '<span class="preview-badge">Modo demo</span>' : ""}
+    <nav class="portal-mobile-nav" aria-label="Navegación rápida">${pageButton("Inicio", "inicio", "home")}${pageButton("Prompts", "prompts", "sparkle")}${pageButton("Masi", "ayuda", "robot")}${pageButton("Cuentas", "cuentas", "key")}</nav><div class="workspace"><header class="topbar"><div class="topbar-title"><span>Mi espacio</span><span aria-hidden="true">/</span><strong>${titles[state.page]}</strong></div><div class="top-actions">${demo ? '<span class="preview-badge">Modo demo</span>' : ""}
         <button type="button" class="icon-button top-search" data-action="search" aria-label="Buscar en la biblioteca" title="Buscar en la biblioteca">${icon("search")}</button>
         <details class="profile-menu"><summary class="profile-button" aria-label="Menú de cuenta"><span class="avatar">${escapeHtml(initials)}</span><span class="profile-name"><strong>${escapeHtml(state.user.name)}</strong><small>${isAdmin ? "Administrador" : "Usuario"}</small></span>${icon("chevron")}</summary><div class="menu-panel"><button class="button quiet" type="button" data-action="logout">${icon("exit")}${demo ? "Cambiar cuenta" : "Cerrar sesión"}</button></div></details>
       </div></header><main id="main-content" tabindex="-1" class="main-content">${view}<footer class="portal-footer"><strong>UNHIA</strong><span>Espacio académico</span></footer></main></div></div>`;
@@ -740,6 +778,9 @@ async function loadSession(user) {
   state.helpMessages = [];
   state.uniDraft = null;
   state.uniAI = false;
+  state.uniProviders = [];
+  state.masiBalance = null;
+  state.masiAdmin = null;
   state.uniMode = "chat";
   state.uniHistory = [];
   state.uniPending = null;
@@ -762,6 +803,8 @@ async function loadSession(user) {
     state.promotion = support?.promotion ?? "";
     state.accountRequests = requests;
     state.uniAI = uni?.enabled === true;
+    state.uniProviders = uni?.providers ?? [];
+    state.masiBalance = uni?.balance ?? null;
   } else {
     state.accountRequests = await getAccountRequests();
     state.supportNumber = readStorage("sessionStorage", "soporte-demo", "");
@@ -806,6 +849,15 @@ function navigate(page, area = "") {
   state.area = page === "biblioteca" ? (personalArea() || area) : "";
   state.query = "";
   renderApp();
+  if (page === "ayuda" && state.server) {
+    const viewer = state.user;
+    api("uni").then(result => {
+      if (state.user !== viewer || !result.balance) return;
+      state.masiBalance = result.balance;
+      const panel = root.querySelector("#masi-balance");
+      if (panel) panel.innerHTML = masiBalanceMarkup();
+    }).catch(() => {});
+  }
   window.scrollTo(0, 0);
   document.querySelector("#main-content").focus({ preventScroll: true });
 }
@@ -1152,9 +1204,20 @@ document.addEventListener("click", async event => {
       case "admin-tab":
         if (admin) {
           state.adminTab = id;
+          if (id === "credits") await refreshMasiCredits().catch(() => { state.masiAdmin = null; });
           renderApp();
           root.querySelector('.tab[aria-pressed="true"]').focus();
         }
+        break;
+      case "refresh-masi":
+        if (admin) {
+          await refreshMasiCredits();
+          renderApp();
+          root.querySelector('[data-action="refresh-masi"]')?.focus();
+        }
+        break;
+      case "edit-masi-limit":
+        if (admin) showMasiLimitEditor(id);
         break;
       case "edit-resource": if (admin) resourceEditor(resource); break;
       case "new-user": if (admin) userEditor(); break;
@@ -1244,7 +1307,7 @@ document.addEventListener("submit", async event => {
     input.focus();
     return;
   }
-  if (!["login-form", "resource-form", "user-form", "password-form", "support-form", "promotion-form", "account-request-form", "review-request-form"].includes(form.id)) return;
+  if (!["login-form", "resource-form", "user-form", "password-form", "support-form", "promotion-form", "account-request-form", "review-request-form", "masi-limit-form"].includes(form.id)) return;
   event.preventDefault();
   const send = form.querySelector('button[type="submit"]');
   if (send.disabled) return;
@@ -1254,6 +1317,17 @@ document.addEventListener("submit", async event => {
     if (form.id === "login-form") {
       const data = new FormData(form);
       await signIn(data.get("email"), data.get("password"));
+    } else if (form.id === "masi-limit-form") {
+      if (state.user?.role !== "admin") return;
+      const viewer = state.user;
+      const userId = form.dataset.id === "portal" ? null : form.dataset.id;
+      const limit = form.elements.namedItem("limit").valueAsNumber;
+      const data = await api("masi-credits", "PUT", { userId, limit });
+      if (state.user !== viewer) return;
+      state.masiAdmin = data;
+      dialog.close();
+      renderApp();
+      notify("Cupo de Masi actualizado.");
     } else if (form.id === "account-request-form" || form.id === "review-request-form") {
       await submitAccountRequest(form);
     } else if (state.user?.role === "admin") {
