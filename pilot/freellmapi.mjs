@@ -7,8 +7,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const model = 'nvidia/nemotron-3.5-super-vl:free';
-const upstream = 'https://ai-gateway.kilo.ai/api/v1';
+const nvidiaKey = process.env.NVIDIA_API_KEY?.trim();
+const nvidia = process.env.UNHIA_PILOT_PROVIDER === 'nvidia';
+if (nvidia && !nvidiaKey?.startsWith('nvapi-')) {
+  throw new Error('Agrega NVIDIA_API_KEY al servicio privado para ejecutar esta prueba.');
+}
+const model = nvidia ? 'nvidia/nemotron-3.5-lightning-30b-a3b' : 'nvidia/nemotron-3.5-super-vl:free';
+const upstream = nvidia ? 'https://integrate.api.nvidia.com/v1' : 'https://ai-gateway.kilo.ai/api/v1';
 const gateway = 'http://127.0.0.1:3001';
 const temp = await mkdtemp(path.join(os.tmpdir(), 'uni-piloto-'));
 const admin = { email: 'piloto@unhia.example', password: randomBytes(24).toString('base64url') };
@@ -23,7 +28,10 @@ const router = spawn(process.execPath, ['/app/server/dist/index.js'], {
     FREEAPI_DB_PATH: path.join(temp, 'router.db'), RESPONSE_CACHE: '0',
     FREEAPI_CONFIG_JSON: JSON.stringify({
       admin,
-      customProviders: [{ baseUrl: upstream, label: 'Kilo - prueba ficticia', models: [model] }],
+      customProviders: [{
+        baseUrl: upstream, label: nvidia ? 'NVIDIA - prueba privada' : 'Kilo - prueba ficticia',
+        models: [model], ...(nvidia ? { apiKey: nvidiaKey } : {}),
+      }],
       fallback: [{ platform: 'custom', modelId: model, endpoint: upstream, priority: 1 }],
       routing: { strategy: 'priority' },
     }),
@@ -41,6 +49,7 @@ async function jsonRequest(base, endpoint, { body, headers = {} } = {}) {
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
+    if (nvidia) throw new Error(`${endpoint}: HTTP ${response.status}.`);
     const message = typeof payload?.error === 'string' ? ` ${payload.error}` : '';
     throw new Error(`${endpoint}: HTTP ${response.status}.${message}`);
   }
@@ -67,18 +76,12 @@ function contains(text, pattern, check) {
   assert.ok(pattern.test(text), check);
 }
 
-try {
-  console.log('[uni-piloto] Inicio aislado con un modelo y datos ficticios.');
-  await waitForRouter();
-  const login = await jsonRequest(gateway, '/api/auth/login', { body: admin });
-  const unified = await jsonRequest(gateway, '/api/settings/api-key', { headers: { authorization: `Bearer ${login.payload.token}` } });
-  assert.ok(unified.payload?.apiKey, 'FreeLLMAPI debe entregar una clave unificada al administrador local.');
-
+async function testPortal(routerKey) {
   Object.assign(process.env, {
     HOST: '127.0.0.1', PORT: '0', UNHIA_DB: ':memory:',
     UNHIA_ADMIN_EMAIL: admin.email, UNHIA_ADMIN_PASSWORD: admin.password,
     UNHIA_AI_BACKEND: 'freellmapi', UNHIA_AI_MODEL: model,
-    UNHIA_FREELLMAPI_URL: `${gateway}/v1/responses`, UNHIA_FREELLMAPI_KEY: unified.payload.apiKey,
+    UNHIA_FREELLMAPI_URL: `${gateway}/v1/responses`, UNHIA_FREELLMAPI_KEY: routerKey,
   });
   ({ server: app } = await import('./server.mjs'));
   if (!app.listening) await once(app, 'listening');
@@ -120,6 +123,31 @@ try {
   contains(revised.prompt, /r[úu]brica/i, 'Debe recordar el instrumento de evaluación.');
   contains(revised.prompt, /salida/i, 'Debe incorporar la nueva actividad de cierre.');
   console.log('[uni-piloto] APROBADO: explicación detallada en español, prompt separado y revisión con contexto.');
+}
+
+try {
+  console.log('[uni-piloto] Inicio aislado con un modelo y datos ficticios.');
+  await waitForRouter();
+  const login = await jsonRequest(gateway, '/api/auth/login', { body: admin });
+  const unified = await jsonRequest(gateway, '/api/settings/api-key', { headers: { authorization: `Bearer ${login.payload.token}` } });
+  const routerKey = unified.payload?.apiKey;
+  assert.ok(routerKey, 'FreeLLMAPI debe entregar una clave unificada al administrador local.');
+
+  if (nvidia) {
+    const { response, payload } = await jsonRequest(gateway, '/v1/chat/completions', {
+      headers: { authorization: `Bearer ${routerKey}` },
+      body: {
+        model, stream: false, max_tokens: 800,
+        messages: [{ role: 'user', content: 'Escribe una instrucción breve en español para pedir una rúbrica escolar del ciclo del agua.' }],
+      },
+    });
+    const route = response.headers.get('x-routed-via') ?? '';
+    assert.ok(route.includes(model), 'FreeLLMAPI debe confirmar la ruta de NVIDIA.');
+    assert.ok(payload?.choices?.[0]?.message?.content?.trim(), 'NVIDIA debe devolver una respuesta.');
+    console.log('[uni-piloto] APROBADO: NVIDIA respondió mediante FreeLLMAPI con una consulta ficticia.');
+  } else {
+    await testPortal(routerKey);
+  }
 } catch (error) {
   console.error(`[uni-piloto] FALLÓ: ${error.message}`);
   process.exitCode = 1;
