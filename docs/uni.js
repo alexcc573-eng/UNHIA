@@ -98,7 +98,7 @@
   }
 
   function bareTask(value) {
-    return !value || /^(?:un(?:a)?\s+)?(?:prompt(?:s)?|tarea|trabajo|imagen|ilustracion|foto|dibujo|logo|examen|rubrica|clase|sesion|presentacion|texto|correo|informe|video|algo)$/.test(normalize(value));
+    return !value || /^(?:un(?:a)?\s+)?(?:prompt(?:s)?|tarea|trabajo|imagen|ilustracion|foto|dibujo|logo|examen|rubrica|clase|sesion|presentacion|investigacion|programa|texto|correo|informe|video|algo)$/.test(normalize(value));
   }
 
   function generate(question, draft, supportTopic) {
@@ -106,7 +106,7 @@
     const stop = /^(?:salir del creador(?: de prompts)?|cancelar(?: el borrador)?|olvida el borrador|dejemos el prompt)$/.test(key);
     if (draft && stop) return { draft: null, answer: { text: "Dejé el borrador. Puedes pedirme otro prompt o consultar algo de UNHIA." } };
     const restart = /^(?:quiero |vamos a )?(?:empezar|iniciar|crear|hacer) (?:de nuevo|otro prompt|un nuevo prompt)$/.test(key);
-    const portal = ["contact", "access", "renewal", "personal", "tracking", "newAccount", "pricing", "saved", "portal"].includes(supportTopic);
+    const portal = ["contact", "access", "promotions", "accounts", "renewal", "personal", "tracking", "newAccount", "pricing", "saved", "portal"].includes(supportTopic);
     const helpQuestion = /^(?:como|donde|que|cuando|cual|cuanto|puedo|por que)\b/.test(key);
     const requestedOutput = /^(?:un(?:a)? )?(?:imagen|foto|correo|mensaje|carta|guion|tabla|resumen|informe|presentacion|codigo|plan)\b/.test(normalize(objective(question)));
     const properHelp = helpQuestion || /\b(?:quiero|necesito) saber (?:como|donde|cuando|cual)\b/.test(key);

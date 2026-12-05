@@ -36,6 +36,16 @@ const icons = {
   play: '<path d="m8 5 11 7-11 7z"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   activity: '<path d="M3 12h4l2-7 4 14 2-7h6"/>',
+  robot: '<rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 7V3m-4 9v2m8-2v2m-6 2.5h4M2 12v3m20-3v3"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5-8 10"/>',
+  code: '<path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-13-4 16"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12a22 22 0 0 0 18 0m-9 0v3"/>',
+  megaphone: '<path d="M3 11v4l5 1 12 4V4L8 8l-5 1v2Zm5-3v8m-2 0 2 5h3l-1-4"/>',
+  file: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h7"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  bell: '<path d="M5 17h14l-2-3v-4a5 5 0 0 0-10 0v4l-2 3Zm5 3a2 2 0 0 0 4 0"/>',
+  filter: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="17" r="2" fill="currentColor"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
 };
 
 const demoAccounts = [
@@ -66,11 +76,11 @@ const demoActivitySeed = [
 ];
 
 const state = {
-  server: false, demoServer: false, user: null, resources: [], users: [], activity: [], favorites: new Set(),
+  server: false, demoServer: false, user: null, resources: [], users: [], activity: [], favorites: new Set(), savedPrompts: new Set(),
   page: "inicio", area: "", query: "", adminTab: "overview",
   userFilters: { query: "", role: "", status: "", area: "" },
-  promptFilters: { query: "", category: "", purpose: "", page: 1 },
-  supportNumber: "", helpMessages: [], uniDraft: null,
+  promptFilters: { query: "", group: "", category: "", purpose: "", page: 1 },
+  supportNumber: "", promotion: "", helpMessages: [], uniDraft: null,
   accountRequests: null,
 };
 
@@ -190,13 +200,19 @@ function visibleAreas() {
 function homeView() {
   const featured = visibleAreas().flatMap(([area]) => state.resources.filter(resource => resource.area === area).slice(0, personalArea() ? 3 : 1));
   const preferred = areas[personalArea()];
-  return `<section class="hero" aria-labelledby="hero-title">
-    <div class="hero-content"><span class="hero-label"><span></span> BIBLIOTECA ACADÉMICA</span>
-      <h1 id="hero-title">Enseña, estudia<br> e investiga.</h1>
-      <p>Guías prácticas y plantillas para preparar clases, desarrollar trabajos y avanzar en tu investigación.</p>
-      <button class="button hero-button" type="button" data-action="page" data-page="prompts">Abrir banco de prompts</button>
-    </div><div class="hero-media"><img src="./hero.png" alt=""></div>
-  </section>
+  const links = [
+    ["prompts", "sparkle", "Banco de prompts", `${availablePrompts().length} prompts para personalizar`],
+    ["ayuda", "robot", "Asistente Uni", "Crea tu propio prompt"],
+    ["biblioteca", "library", "Biblioteca", "Guías para tus actividades"],
+    ["guardados", "bookmark", "Mis guardados", "Tus recursos favoritos"],
+    ["cuentas", "key", "Cuentas de ChatGPT", "Solicita una cuenta o renovación"],
+    ["avisos", "bell", "Avisos y promociones", "Novedades de UNHIA"],
+  ];
+  return `<section class="portal-welcome" aria-labelledby="hero-title">
+    <div><p class="welcome-label">Tu espacio académico</p><h1 id="hero-title">¡Te damos la bienvenida!</h1><p>Aprende, crea e investiga con UNHIA.</p></div>
+    <div class="welcome-art" aria-hidden="true"><img src="./logo.svg" alt="" width="112" height="112"></div>
+    <form id="home-search" class="workspace-search" role="search"><label class="sr-only" for="home-query">Buscar en el Banco de prompts</label>${icon("search")}<input id="home-query" name="query" type="search" placeholder="¿Qué necesitas hacer hoy?" maxlength="160"><button type="submit">Buscar</button></form>
+  </section><section class="section-block" aria-labelledby="quick-title"><h2 id="quick-title" class="portal-section-title">Accesos rápidos</h2><div class="quick-grid">${links.map(([page, art, label, detail]) => `<button class="quick-card" type="button" data-action="page" data-page="${page}"><span class="shortcut-icon">${icon(art)}</span><strong>${label}</strong><span>${detail}</span></button>`).join("")}</div></section>
   <section class="section-block" aria-labelledby="areas-title"><div class="section-head"><div><h2 id="areas-title">${preferred ? "Mi área de trabajo" : "Áreas de trabajo"}</h2><p>${preferred ? "Recursos seleccionados para el perfil de tu cuenta." : "Elige el área en la que necesitas avanzar hoy."}</p></div></div>
     <div class="area-grid">${visibleAreas().map(([id, area]) => {
       const count = state.resources.filter(resource => resource.area === id).length;
@@ -206,6 +222,10 @@ function homeView() {
   <section class="section-block" aria-labelledby="featured-title"><div class="section-head"><div><h2 id="featured-title">Recursos para empezar</h2><p>Abre una guía y adapta su plantilla a tu tarea.</p></div><button class="button quiet" type="button" data-action="page" data-page="biblioteca">Ver biblioteca</button></div>
     ${featured.length ? `<div class="resource-grid">${featured.map(resourceCard).join("")}</div>` : '<div class="empty">Todavía no hay recursos en la biblioteca.</div>'}
   </section>`;
+}
+
+function announcementsView() {
+  return `<div class="page-intro"><h1>Avisos y promociones</h1></div><section class="help-panel announcement-panel" aria-labelledby="promotion-title"><span class="shortcut-icon">${icon("bell")}</span><h2 id="promotion-title">Promociones de UNHIA</h2><p>${escapeHtml(state.promotion || "Por el momento no hay promociones publicadas.")}</p><button class="button secondary" type="button" data-action="page" data-page="ayuda">Preguntar a Uni</button></section>`;
 }
 
 function normalize(value) {
@@ -229,7 +249,9 @@ function renderResults() {
 
 function libraryView() {
   const saved = state.page === "guardados";
-  return `<div class="page-intro"><h1>${saved ? "Mis guardados" : "Biblioteca de recursos"}</h1><p>${saved ? "Vuelve a las guías que guardaste en este navegador." : "Encuentra una guía o plantilla para tu próxima actividad académica."}</p></div>
+  const prompts = saved ? availablePrompts().filter(prompt => state.savedPrompts.has(prompt.id)) : [];
+  return `<div class="page-intro"><h1>${saved ? "Mis guardados" : "Biblioteca de recursos"}</h1><p>${saved ? "Encuentra tus prompts y guías guardados en este navegador." : "Encuentra una guía o plantilla para tu próxima actividad académica."}</p></div>
+    ${saved ? `<section class="section-block" aria-labelledby="saved-prompts-title"><h2 id="saved-prompts-title" class="portal-section-title">Mis prompts</h2>${prompts.length ? `<div class="resource-grid">${prompts.map(promptCard).join("")}</div>` : '<p class="empty">Marca un prompt en el banco para encontrarlo aquí.</p>'}</section><h2 class="portal-section-title">Mis guías</h2>` : ""}
     <div class="toolbar"><div class="filters" role="group" aria-label="Filtrar por área">${saved || personalArea() ? "" : [["", "Todas"], ...Object.entries(areas).map(([id, area]) => [id, area.label])].map(([id, label]) => `<button type="button" class="filter-button" data-action="filter" data-area="${id}" aria-pressed="${id === state.area}">${label}</button>`).join("")}</div>
       <label class="search">${icon("search")}<span class="sr-only">Buscar recursos</span><input id="resource-search" type="search" placeholder="Buscar recursos" value="${escapeHtml(state.query)}"></label>
     </div><div id="results" aria-live="polite">${renderResults()}</div>`;
@@ -238,6 +260,7 @@ function libraryView() {
 const activityLabels = {
   "request.updated": "Solicitud de ChatGPT revisada",
   "support.updated": "Contacto de ayuda actualizado",
+  "promotion.updated": "Aviso de promociones actualizado",
   "user.created": "Cuenta creada", "user.updated": "Cuenta actualizada", "user.status": "Estado actualizado",
   "user.password": "Contraseña restablecida", "user.deleted": "Cuenta eliminada",
   "resource.created": "Recurso creado", "resource.updated": "Recurso actualizado", "resource.deleted": "Recurso eliminado",
@@ -251,11 +274,28 @@ function promptCategory(prompt) {
   return window.UNHIA_PROMPT_CATEGORIES?.[prompt.category] ?? "";
 }
 
+const promptGroups = {
+  education: { label: "Educación", icon: "cap", codes: ["01", "02", "03", "04", "05"] },
+  research: { label: "Investigación", icon: "flask", codes: ["06", "07", "08", "09", "19"] },
+  images: { label: "Imágenes", icon: "image", codes: ["11", "13"] },
+  slides: { label: "PowerPoint", icon: "board", codes: ["12"] },
+  coding: { label: "Programación", icon: "code", codes: ["17", "18"] },
+  business: { label: "Negocios", icon: "briefcase", codes: ["16"] },
+  social: { label: "Redes sociales", icon: "megaphone", codes: ["14"] },
+  documents: { label: "Documentos", icon: "file", codes: ["10", "15"] },
+};
+
+function promptCard(prompt) {
+  const saved = state.savedPrompts.has(prompt.id);
+  return `<article class="resource-card prompt-card"><div class="resource-meta"><span class="item-chip">${escapeHtml(promptCategory(prompt))}</span><button class="icon-button prompt-bookmark" type="button" data-action="save-prompt" data-id="${escapeHtml(prompt.id)}" aria-label="Guardar prompt ${escapeHtml(prompt.title)}" aria-pressed="${saved}">${icon("bookmark")}</button></div><h3>${escapeHtml(prompt.title)}</h3><p>${escapeHtml(prompt.description)}</p><div class="resource-card-bottom"><span>${escapeHtml(prompt.purpose)}</span><button class="button secondary" type="button" data-action="open-prompt" data-id="${escapeHtml(prompt.id)}">Personalizar<span class="sr-only">: ${escapeHtml(prompt.title)}</span></button></div></article>`;
+}
+
 function filteredPrompts() {
-  const { query, category, purpose } = state.promptFilters;
+  const { query, group, category, purpose } = state.promptFilters;
+  const codes = promptGroups[group]?.codes;
   const terms = normalize(query.trim()).split(/\s+/).filter(Boolean);
   return availablePrompts().filter(prompt => {
-    if ((category && prompt.category !== category) || (purpose && prompt.purpose !== purpose)) return false;
+    if ((codes && !codes.includes(prompt.category)) || (category && prompt.category !== category) || (purpose && prompt.purpose !== purpose)) return false;
     const text = normalize([prompt.title, prompt.description, promptCategory(prompt), prompt.purpose, prompt.id].join(" "));
     return terms.every(term => text.includes(term));
   });
@@ -273,26 +313,42 @@ function promptResultsMarkup() {
   const start = (page - 1) * pageSize;
   const end = Math.min(start + pageSize, prompts.length);
   return `<p class="prompt-count" id="prompt-count" role="status" tabindex="-1">${prompts.length ? `${start + 1}–${end} de ${prompts.length} prompts` : "No se encontraron prompts"}</p>
-    ${prompts.length ? `<div class="resource-grid">${prompts.slice(start, end).map(prompt => `<article class="resource-card"><span class="item-chip">${escapeHtml(promptCategory(prompt))}</span><h3>${escapeHtml(prompt.title)}</h3><p>${escapeHtml(prompt.description)}</p><div class="resource-card-bottom"><span>${escapeHtml(prompt.purpose)}</span><button class="button secondary" type="button" data-action="open-prompt" data-id="${escapeHtml(prompt.id)}">Personalizar<span class="sr-only">: ${escapeHtml(prompt.title)}</span></button></div></article>`).join("")}</div>` : '<div class="empty">Prueba con otras palabras o cambia los filtros.</div>'}
+    ${prompts.length ? `<div class="resource-grid">${prompts.slice(start, end).map(promptCard).join("")}</div>` : '<div class="empty">Prueba con otras palabras o cambia los filtros.</div>'}
     ${pages > 1 ? `<nav class="prompt-pagination" aria-label="Páginas de prompts"><button type="button" class="button secondary" data-action="prompt-page" data-id="${page - 1}" ${page === 1 ? "disabled" : ""}>Anterior</button><span>Página ${page} de ${pages}</span><button type="button" class="button secondary" data-action="prompt-page" data-id="${page + 1}" ${page === pages ? "disabled" : ""}>Siguiente</button></nav>` : ""}`;
 }
 
 function refreshPromptResults() {
   const container = root.querySelector("#prompt-results");
   if (container) container.innerHTML = promptResultsMarkup();
+  const featured = root.querySelector("#prompt-featured");
+  if (featured) featured.hidden = hasPromptFilters();
+  root.querySelectorAll("[data-action='prompt-group']").forEach(button => {
+    const active = button.dataset.id === (state.promptFilters.group ?? "") && (button.dataset.id || !state.promptFilters.category);
+    button.setAttribute("aria-pressed", Boolean(active));
+  });
+}
+
+function hasPromptFilters() {
+  const { query, group, category, purpose } = state.promptFilters;
+  return Boolean(query.trim() || group || category || purpose);
 }
 
 function promptBankView() {
-  const { query, category, purpose } = state.promptFilters;
+  const { query, group, category, purpose } = state.promptFilters;
   const categories = Object.entries(window.UNHIA_PROMPT_CATEGORIES ?? {});
   const purposes = [...new Set(availablePrompts().map(prompt => prompt.purpose))].sort((a, b) => a.localeCompare(b, "es"));
-  return `<div class="page-intro"><h1>Banco de prompts</h1><p>Explora ${availablePrompts().length} instrucciones por campo o función. Abre una, completa sus datos y cópiala para usarla en tu herramienta de IA.</p></div>
+  const featured = ["MUL-011", "EDU-021", "MUL-005"].map(id => availablePrompts().find(prompt => prompt.id === id)).filter(Boolean);
+  return `<div class="page-intro"><h1>Explora los prompts</h1><p>Elige una categoría o busca una instrucción para personalizarla y usarla con IA.</p></div>
+    <div class="prompt-tools"><label class="workspace-search prompt-search">${icon("search")}<span class="sr-only">Buscar prompts</span><input id="prompt-search" type="search" placeholder="Buscar entre ${availablePrompts().length} prompts…" value="${escapeHtml(query)}"></label>
+    <details class="prompt-more" ${category || purpose ? "open" : ""}><summary class="button secondary">${icon("filter")} Filtros</summary>
     <div class="prompt-filter-bar">
-      <label class="field">Buscar prompts<input id="prompt-search" type="search" placeholder="Ej. rúbrica, entrevista o Canva" value="${escapeHtml(query)}"></label>
       <label class="field">Campo<select id="prompt-category">${catalogOptions(categories, category, "Todos los campos")}</select></label>
       <label class="field">Función<select id="prompt-purpose">${catalogOptions(purposes.map(value => [value, value]), purpose, "Todas las funciones")}</select></label>
       <button class="button secondary" type="button" data-action="reset-prompts">Limpiar filtros</button>
-    </div><div id="prompt-results">${promptResultsMarkup()}</div>`;
+    </div></details></div>
+    <div class="prompt-group-grid" role="group" aria-label="Explorar por categoría">${[...Object.entries(promptGroups), ["", { label: "Ver todos", icon: "grid" }]].map(([id, item]) => `<button class="prompt-group" type="button" data-action="prompt-group" data-id="${id}" data-tone="${id}" aria-pressed="${(group ?? "") === id && Boolean(id || !category)}">${icon(item.icon)}<span>${item.label}</span></button>`).join("")}</div>
+    <section class="section-block" id="prompt-featured" ${hasPromptFilters() || !featured.length ? "hidden" : ""} aria-labelledby="featured-prompts-title"><h2 id="featured-prompts-title" class="portal-section-title">Prompts destacados</h2><div class="resource-grid">${featured.map(promptCard).join("")}</div></section>
+    <section class="section-block" aria-labelledby="prompt-results-title"><h2 id="prompt-results-title" class="portal-section-title">Catálogo de prompts</h2><div id="prompt-results">${promptResultsMarkup()}</div></section>`;
 }
 
 function formatPrompt(prompt, values) {
@@ -396,22 +452,36 @@ function contactButton() {
 }
 
 function helpEntry({ question, answer }) {
-  const action = { prompts: "Abrir Banco de prompts", biblioteca: "Ver guías", cuentas: "Abrir Cuentas de ChatGPT", guardados: "Ver Mis guardados", inicio: "Ir al inicio" }[answer.page];
+  const action = { prompts: "Abrir Banco de prompts", biblioteca: "Ver guías", cuentas: "Abrir Cuentas de ChatGPT", guardados: "Ver Mis guardados", inicio: "Ir al inicio", avisos: "Ver avisos y promociones" }[answer.page];
   return `<div class="help-turn"><div class="help-message help-question"><strong>Tú</strong><p>${escapeHtml(question)}</p></div>
     <div class="help-message${answer.prompt ? " uni-answer" : ""}"><strong>Uni</strong><p>${escapeHtml(answer.text)}</p>${answer.prompt ? `<section class="uni-prompt" aria-label="Prompt generado"><div class="uni-prompt-head"><strong>Prompt listo para usar</strong><button class="button secondary" type="button" data-action="uni-copy">Copiar prompt</button></div><pre tabindex="0" aria-label="Texto del prompt">${escapeHtml(answer.prompt)}</pre></section>` : ""}${action ? `<button class="button secondary" type="button" data-action="page" data-page="${escapeHtml(answer.page)}">${action}</button>` : ""}${answer.contact ? contactButton() : ""}</div></div>`;
 }
 
 function helpView() {
-  const choices = window.UNHIA_SUPPORT.suggestions;
-  return `<div class="page-intro"><h1>Asistente de ayuda</h1><p>Crea prompts a partir de tus ideas o pregunta cómo usar UNHIA.</p></div>
+  return `<div class="page-intro uni-intro"><h1>Asistente Uni</h1><p>Crea prompts, resuelve dudas y encuentra lo que necesitas en UNHIA.</p></div>
     <div class="help-grid"><section class="help-panel" aria-label="Chat con Uni">
       <header class="uni-header"><span class="uni-avatar" aria-hidden="true"><span class="uni-antenna"></span><span class="uni-face"><i></i><i></i><b></b></span><span class="uni-book"></span></span><div><h2>Uni</h2><p>Asistente de UNHIA</p></div><div class="uni-tools"><button class="button secondary" type="button" data-action="uni-start">${state.uniDraft ? "Nuevo prompt" : "Crear un prompt"}</button><button class="button secondary" type="button" data-action="uni-stop" ${state.uniDraft ? "" : "hidden"}>Salir del creador de prompts</button></div></header>
       <div id="help-log" class="help-log" role="log" aria-label="Conversación">
-        <div class="help-message"><strong>Uni</strong><p>Hola. Cuéntame qué quieres pedirle a la IA y preparo un prompt contigo. Por ejemplo: «Ayúdame a crear una imagen» o «Arma un prompt para preparar una clase de fracciones».</p></div>${state.helpMessages.map(helpEntry).join("")}</div>
-      <div class="help-suggestions" aria-label="Preguntas sugeridas">${choices.map((question, index) => `<button class="button secondary" type="button" data-action="help-suggestion" data-id="${index}">${escapeHtml(question)}</button>`).join("")}</div>
+        <div class="help-message"><strong>Uni</strong><p>¡Hola! Cuéntame, ¿qué vamos a crear hoy?</p></div>${state.helpMessages.map(helpEntry).join("")}</div>
+      <div class="uni-starters" data-uni-starters ${state.helpMessages.length ? "hidden" : ""} role="group" aria-label="Ideas para empezar">${uniStarters.map(([label, art], index) => `<button class="uni-starter" type="button" data-action="uni-suggestion" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div>
       <form id="help-form" class="help-form"><label class="field">Tu mensaje<textarea name="question" rows="2" maxlength="1500" placeholder="Cuéntale a Uni qué necesitas…" required></textarea></label><button class="button primary" type="submit">Enviar</button></form>
-    </section><aside class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</aside></div>`;
+    </section><aside class="uni-side"><section class="help-panel help-contact"><h2>Cuentas y novedades</h2><div class="uni-faq">${uniInfo.map(([label, art], index) => `<button type="button" class="uni-starter" data-action="uni-info" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div></section><section class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</section></aside></div>`;
 }
+
+const uniStarters = [
+  ["Crear una imagen", "image", "Arma un prompt para crear una imagen"],
+  ["Crear diapositivas", "board", "Arma un prompt para crear una presentación"],
+  ["Investigar", "flask", "Arma un prompt para una investigación"],
+  ["Preparar un examen", "cap", "Arma un prompt para preparar un examen"],
+  ["Programar", "code", "Arma un prompt para crear un programa"],
+  ["Crear un prompt", "sparkle", "Quiero crear un prompt"],
+];
+
+const uniInfo = [
+  ["Tipos de cuentas", "key", "¿Qué tipos de cuentas de ChatGPT puedo solicitar?"],
+  ["Renovar mi cuenta", "clock", "¿Cómo renuevo mi cuenta de ChatGPT?"],
+  ["Ver promociones", "bell", "¿Hay promociones vigentes?"],
+];
 
 function askHelp(value) {
   const question = value.trim().slice(0, 1500);
@@ -420,6 +490,7 @@ function askHelp(value) {
   if (!log) return;
   const previousTopic = state.helpMessages.findLast(entry => entry.answer.topic)?.answer.topic;
   const support = window.UNHIA_SUPPORT.reply(question, personalArea(), previousTopic);
+  if (support.topic === "promotions" && state.promotion) support.text = state.promotion;
   const creative = window.UNHIA_UNI.generate(question, state.uniDraft, support.topic);
   if (creative) {
     state.uniDraft = creative.draft;
@@ -430,6 +501,8 @@ function askHelp(value) {
   }
   const entry = { question, answer: creative?.answer ?? support };
   state.helpMessages.push(entry);
+  const starters = root.querySelector("[data-uni-starters]");
+  if (starters) starters.hidden = true;
   if (state.helpMessages.length > 12) {
     state.helpMessages.shift();
     log.querySelector(".help-turn")?.remove();
@@ -440,7 +513,8 @@ function askHelp(value) {
 
 function supportAdminView() {
   return `<section class="help-panel help-settings" aria-labelledby="support-settings-title"><h2 id="support-settings-title">Contacto del asesor</h2><p>El número aparecerá como botón de contacto en el asistente. Déjalo vacío para desactivar ese botón.</p>
-    <form class="stack" id="support-form"><label class="field">WhatsApp con código de país<input name="whatsapp" type="tel" maxlength="40" value="${escapeHtml(state.supportNumber)}" placeholder="Ejemplo: +51 seguido de 9 dígitos"></label><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Guardar contacto</button></form></section>`;
+    <form class="stack" id="support-form"><label class="field">WhatsApp con código de país<input name="whatsapp" type="tel" maxlength="40" value="${escapeHtml(state.supportNumber)}" placeholder="Ejemplo: +51 seguido de 9 dígitos"></label><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Guardar contacto</button></form></section>
+    <section class="help-panel help-settings section-block" aria-labelledby="promotion-settings-title"><h2 id="promotion-settings-title">Promoción publicada</h2><p>El aviso aparecerá en el portal y Uni podrá compartirlo. Deja el texto vacío para retirarlo.</p><form class="stack" id="promotion-form"><label class="field">Texto del aviso<textarea name="promotion" rows="4" maxlength="500">${escapeHtml(state.promotion)}</textarea></label><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Guardar aviso</button></form></section>`;
 }
 
 const requestKinds = {
@@ -511,7 +585,7 @@ async function submitAccountRequest(form) {
 function adminView() {
   const allowedTabs = ["overview", "resources", "users", "requests", "activity", "support"];
   if (!allowedTabs.includes(state.adminTab)) state.adminTab = "overview";
-  const tabs = [["overview", "Resumen"], ["resources", "Recursos"], ["users", "Usuarios"], ["requests", "Solicitudes"], ["activity", "Actividad"], ["support", "Contacto"]];
+  const tabs = [["overview", "Resumen"], ["resources", "Recursos"], ["users", "Usuarios"], ["requests", "Solicitudes"], ["activity", "Actividad"], ["support", "Contacto y avisos"]];
   const content = state.adminTab === "overview" ? adminOverviewView()
     : state.adminTab === "resources" ? adminResourcesView()
       : state.adminTab === "users" ? adminUsersView() : state.adminTab === "support" ? supportAdminView() : state.adminTab === "requests" ? requestsView(true) : adminActivityView();
@@ -525,14 +599,15 @@ function renderApp() {
   const isAdmin = state.user.role === "admin";
   const demo = !state.server || state.demoServer;
   const area = personalArea();
-  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", cuentas: "Cuentas de ChatGPT", ayuda: "Asistente de ayuda", guardados: "Mis guardados", admin: "Administración" };
+  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", cuentas: "Cuentas de ChatGPT", ayuda: "Asistente Uni", guardados: "Mis guardados", avisos: "Avisos y promociones", admin: "Administración" };
   const initials = state.user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-  const view = state.page === "inicio" ? homeView() : state.page === "admin" ? adminView() : state.page === "prompts" ? promptBankView() : state.page === "cuentas" ? requestsView() : state.page === "ayuda" ? helpView() : libraryView();
+  const view = state.page === "inicio" ? homeView() : state.page === "admin" ? adminView() : state.page === "prompts" ? promptBankView() : state.page === "cuentas" ? requestsView() : state.page === "ayuda" ? helpView() : state.page === "avisos" ? announcementsView() : libraryView();
   root.innerHTML = `<div class="shell"><aside class="sidebar">${brand()}
-    <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Banco de prompts", "prompts", "sparkle")}${pageButton("Cuentas de ChatGPT", "cuentas", "key")}${pageButton("Asistente de ayuda", "ayuda", "chat")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}
+    <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Banco de prompts", "prompts", "sparkle")}${pageButton("Asistente Uni", "ayuda", "robot")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Cuentas de ChatGPT", "cuentas", "key")}${pageButton("Avisos y promociones", "avisos", "bell")}
     <span class="nav-label">${area ? "Mi área" : "Áreas de trabajo"}</span>${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? `<span class="nav-label">Gestión</span>${pageButton("Administración", "admin", "shield")}` : ""}</nav>
+    <details class="portal-mobile-menu"><summary class="button secondary">${icon("menu")} Menú</summary><nav aria-label="Más secciones">${pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Avisos y promociones", "avisos", "bell")}${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? pageButton("Administración", "admin", "shield") : ""}<a class="nav-link" href="./index.html">${icon("globe")} Volver a la portada</a></nav></details>
     <div class="sidebar-bottom"><a class="nav-link portal-home-link" href="./index.html">${icon("globe")}<span>Volver a la portada</span></a><div class="side-note">${icon("sparkle")}<div><strong>IA al alcance de todos</strong><span>Recursos para la comunidad académica.</span></div></div></div></aside>
-    <div class="workspace"><header class="topbar"><div class="topbar-title"><span>Mi espacio</span><span aria-hidden="true">/</span><strong>${titles[state.page]}</strong></div><div class="top-actions">${demo ? '<span class="preview-badge">Modo demo</span>' : ""}
+    <nav class="portal-mobile-nav" aria-label="Navegación rápida">${pageButton("Inicio", "inicio", "home")}${pageButton("Prompts", "prompts", "sparkle")}${pageButton("Uni", "ayuda", "robot")}${pageButton("Cuentas", "cuentas", "key")}</nav><div class="workspace"><header class="topbar"><div class="topbar-title"><span>Mi espacio</span><span aria-hidden="true">/</span><strong>${titles[state.page]}</strong></div><div class="top-actions">${demo ? '<span class="preview-badge">Modo demo</span>' : ""}
         <button type="button" class="icon-button top-search" data-action="search" aria-label="Buscar en la biblioteca" title="Buscar en la biblioteca">${icon("search")}</button>
         <details class="profile-menu"><summary class="profile-button" aria-label="Menú de cuenta"><span class="avatar">${escapeHtml(initials)}</span><span class="profile-name"><strong>${escapeHtml(state.user.name)}</strong><small>${isAdmin ? "Administrador" : "Usuario"}</small></span>${icon("chevron")}</summary><div class="menu-panel"><button class="button quiet" type="button" data-action="logout">${icon("exit")}${demo ? "Cambiar cuenta" : "Cerrar sesión"}</button></div></details>
       </div></header><main id="main-content" tabindex="-1" class="main-content">${view}<footer class="portal-footer"><strong>UNHIA</strong><span>Espacio académico</span></footer></main></div></div>`;
@@ -606,6 +681,7 @@ async function loadSession(user) {
   state.helpMessages = [];
   state.uniDraft = null;
   state.supportNumber = "";
+  state.promotion = "";
   state.accountRequests = null;
   if (state.server) {
     const [library, accounts, audit, support, requests] = await Promise.all([
@@ -619,10 +695,12 @@ async function loadSession(user) {
     state.users = (accounts?.users ?? []).map(publicAccount);
     state.activity = (audit?.activity ?? []).map(publicActivity);
     state.supportNumber = support?.whatsapp ?? "";
+    state.promotion = support?.promotion ?? "";
     state.accountRequests = requests;
   } else {
     state.accountRequests = await getAccountRequests();
     state.supportNumber = readStorage("sessionStorage", "soporte-demo", "");
+    state.promotion = readStorage("sessionStorage", "promocion-demo", "");
     state.resources = readStorage("sessionStorage", "recursos-demo", window.UNHIA_LIBRARY);
     state.users = user.role === "admin" ? readStorage("sessionStorage", "usuarios-demo", demoUsersSeed).map(publicAccount) : [];
     state.activity = user.role === "admin" ? readStorage("sessionStorage", "actividad-demo", demoActivitySeed).map(publicActivity) : [];
@@ -637,10 +715,11 @@ async function loadSession(user) {
   }
   state.user = publicAccount(user);
   state.favorites = new Set(readStorage("localStorage", favoritesKey(), []));
-  state.promptFilters = { query: "", category: "", purpose: "", page: 1 };
+  state.savedPrompts = new Set(readStorage("localStorage", `${favoritesKey()}:prompts`, []));
+  state.promptFilters = { query: "", group: "", category: "", purpose: "", page: 1 };
   const requestedArea = new URLSearchParams(location.search).get("area");
   const openArea = user.role !== "admin" && Object.hasOwn(areas, requestedArea) ? (personalArea() || requestedArea) : "";
-  state.page = user.role === "admin" ? "admin" : openArea ? "biblioteca" : "inicio";
+  state.page = openArea ? "biblioteca" : "inicio";
   state.area = openArea;
   state.query = "";
   state.adminTab = "overview";
@@ -873,9 +952,14 @@ document.addEventListener("click", async event => {
         }
         break;
       }
-      case "help-suggestion": {
-        const question = window.UNHIA_SUPPORT.suggestions[Number(id)];
-        if (question) askHelp(question);
+      case "uni-suggestion":
+      case "uni-info": {
+        const items = action === "uni-info" ? uniInfo : uniStarters;
+        const question = items[Number(id)]?.[2];
+        if (question) {
+          askHelp(question);
+          root.querySelector('#help-form textarea')?.focus();
+        }
         break;
       }
       case "uni-start":
@@ -903,6 +987,32 @@ document.addEventListener("click", async event => {
         if (prompt) openPrompt(prompt);
         break;
       }
+      case "prompt-group":
+        if (id && !Object.hasOwn(promptGroups, id)) break;
+        state.promptFilters = { ...state.promptFilters, group: id, category: "", page: 1 };
+        root.querySelector("#prompt-category").value = "";
+        if (!id) {
+          state.promptFilters.query = state.promptFilters.purpose = "";
+          root.querySelector("#prompt-search").value = root.querySelector("#prompt-purpose").value = "";
+        }
+        refreshPromptResults();
+        break;
+      case "save-prompt": {
+        if (!availablePrompts().some(prompt => prompt.id === id)) break;
+        const save = !state.savedPrompts.has(id);
+        if (save) state.savedPrompts.add(id); else state.savedPrompts.delete(id);
+        writeStorage("localStorage", `${favoritesKey()}:prompts`, [...state.savedPrompts]);
+        if (state.page === "guardados") {
+          renderApp();
+          (root.querySelector("[data-action='save-prompt']") ?? root.querySelector("#resource-search"))?.focus();
+        } else {
+          root.querySelectorAll("[data-action='save-prompt']").forEach(control => {
+            if (control.dataset.id === id) control.setAttribute("aria-pressed", save);
+          });
+        }
+        notify(save ? "Prompt guardado." : "Prompt quitado de guardados.");
+        break;
+      }
       case "prompt-page": {
         const next = Number(id);
         if (!Number.isInteger(next) || next < 1) break;
@@ -912,7 +1022,7 @@ document.addEventListener("click", async event => {
         break;
       }
       case "reset-prompts":
-        state.promptFilters = { query: "", category: "", purpose: "", page: 1 };
+        state.promptFilters = { query: "", group: "", category: "", purpose: "", page: 1 };
         renderApp();
         root.querySelector("#prompt-search")?.focus();
         break;
@@ -1017,6 +1127,7 @@ document.addEventListener("change", event => {
   if (event.target.id === "prompt-category" || event.target.id === "prompt-purpose") {
     const key = event.target.id === "prompt-category" ? "category" : "purpose";
     state.promptFilters[key] = event.target.value;
+    if (key === "category") state.promptFilters.group = "";
     state.promptFilters.page = 1;
     refreshPromptResults();
     return;
@@ -1030,6 +1141,13 @@ document.addEventListener("change", event => {
 
 document.addEventListener("submit", async event => {
   const form = event.target;
+  if (form.id === "home-search") {
+    event.preventDefault();
+    state.promptFilters = { query: form.elements.namedItem("query").value.trim(), group: "", category: "", purpose: "", page: 1 };
+    navigate("prompts");
+    root.querySelector("#prompt-search")?.focus();
+    return;
+  }
   if (form.id === "help-form") {
     event.preventDefault();
     const input = form.elements.namedItem("question");
@@ -1039,7 +1157,7 @@ document.addEventListener("submit", async event => {
     input.focus();
     return;
   }
-  if (!["login-form", "resource-form", "user-form", "password-form", "support-form", "account-request-form", "review-request-form"].includes(form.id)) return;
+  if (!["login-form", "resource-form", "user-form", "password-form", "support-form", "promotion-form", "account-request-form", "review-request-form"].includes(form.id)) return;
   event.preventDefault();
   const send = form.querySelector('button[type="submit"]');
   if (send.disabled) return;
@@ -1061,6 +1179,13 @@ document.addEventListener("submit", async event => {
         if (!state.server) writeStorage("sessionStorage", "soporte-demo", whatsapp);
         form.elements.namedItem("whatsapp").value = state.supportNumber;
         notify("Contacto guardado.");
+      } else if (form.id === "promotion-form") {
+        const field = form.elements.namedItem("promotion");
+        const promotion = field.value.trim();
+        state.promotion = state.server ? (await api("support/promotion", "PUT", { promotion })).promotion : promotion;
+        if (!state.server) writeStorage("sessionStorage", "promocion-demo", promotion);
+        field.value = state.promotion;
+        notify(promotion ? "Aviso publicado." : "Aviso retirado.");
       }
       else await resetUserPassword(form);
     }

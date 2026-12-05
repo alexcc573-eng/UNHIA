@@ -10,6 +10,16 @@
   ];
 
   const topics = {
+    promotions: {
+      match: /\b(promocion(?:es)?|descuentos?|ofertas?)\b/,
+      text: "Por el momento no hay promociones publicadas. Cuando el equipo anuncie una, podrás leerla en Avisos y promociones.",
+      page: "avisos",
+    },
+    accounts: {
+      match: /\b(?:(?:tipos? de|que) cuentas|opciones de cuenta|cuentas (?:estan |hay )?disponibles)\b/,
+      text: "En Cuentas de ChatGPT puedes pedir orientación para crear una cuenta nueva, solicitar una cuenta individual de uso exclusivo o pedir una renovación. El equipo atiende las solicitudes y publica su respuesta en Mis solicitudes.",
+      page: "cuentas",
+    },
     contact: {
       match: /\b(asesor[ae]?|whats\s?app|hablar con (alguien|una persona)|contactar|numero de contacto)\b/,
       text: "Abre WhatsApp para hablar con un asesor de UNHIA. Cuéntale qué necesitas y en qué paso te quedaste.",

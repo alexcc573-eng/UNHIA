@@ -933,7 +933,8 @@ async function handleApi(request, response, pathname) {
       requireUser(request);
       const stored = db.prepare("SELECT value FROM app_meta WHERE key = 'support_whatsapp'").get();
       const whatsapp = stored?.value ?? process.env.UNHIA_WHATSAPP ?? '';
-      sendJson(response, 200, { whatsapp: /^[1-9]\d{7,14}$/.test(whatsapp) ? whatsapp : '' });
+      const promotion = db.prepare("SELECT value FROM app_meta WHERE key = 'support_promotion'").get()?.value ?? '';
+      sendJson(response, 200, { whatsapp: /^[1-9]\d{7,14}$/.test(whatsapp) ? whatsapp : '', promotion });
       return;
     }
     if (request.method === 'PUT') {
@@ -955,6 +956,23 @@ async function handleApi(request, response, pathname) {
       return;
     }
     methodNotAllowed(['GET', 'PUT']);
+  }
+
+  if (pathname === '/api/support/promotion') {
+    if (request.method !== 'PUT') methodNotAllowed(['PUT']);
+    const admin = requireAdministrator(request);
+    const body = await readJsonBody(request);
+    if (typeof body.promotion !== 'string' || body.promotion.length > 500) {
+      throw new HttpError(400, 'Escribe un aviso de hasta 500 caracteres.');
+    }
+    const promotion = body.promotion.trim();
+    withTransaction(() => {
+      db.prepare(`INSERT INTO app_meta (key, value) VALUES ('support_promotion', ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(promotion);
+      logActivity(activityActor(admin), 'promotion.updated', promotion ? 'Se publicó un aviso de promociones.' : 'Se retiró el aviso de promociones.');
+    });
+    sendJson(response, 200, { promotion });
+    return;
   }
 
   if (pathname === '/api/health') {
