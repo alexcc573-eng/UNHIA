@@ -824,6 +824,35 @@ function normalizeUserPatch(body) {
 }
 
 async function handleApi(request, response, pathname) {
+  if (pathname === '/api/support') {
+    if (request.method === 'GET') {
+      requireUser(request);
+      const stored = db.prepare("SELECT value FROM app_meta WHERE key = 'support_whatsapp'").get();
+      const whatsapp = stored?.value ?? process.env.UNHIA_WHATSAPP ?? '';
+      sendJson(response, 200, { whatsapp: /^[1-9]\d{7,14}$/.test(whatsapp) ? whatsapp : '' });
+      return;
+    }
+    if (request.method === 'PUT') {
+      const admin = requireAdministrator(request);
+      const body = await readJsonBody(request);
+      if (typeof body.whatsapp !== 'string' || body.whatsapp.length > 40) {
+        throw new HttpError(400, 'Indica un número de WhatsApp con código de país.');
+      }
+      const whatsapp = body.whatsapp.trim().replace(/[\s()+-]/g, '');
+      if (whatsapp && !/^[1-9]\d{7,14}$/.test(whatsapp)) {
+        throw new HttpError(400, 'Usa un número internacional válido, sin prefijo 00.');
+      }
+      withTransaction(() => {
+        db.prepare(`INSERT INTO app_meta (key, value) VALUES ('support_whatsapp', ?)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(whatsapp);
+        logActivity(activityActor(admin), 'support.updated', 'Se actualizó el canal de contacto del asesor.');
+      });
+      sendJson(response, 200, { whatsapp });
+      return;
+    }
+    methodNotAllowed(['GET', 'PUT']);
+  }
+
   if (pathname === '/api/health') {
     if (request.method !== 'GET') methodNotAllowed(['GET']);
     sendJson(response, 200, { mode: 'server', demo: DEMO_MODE });

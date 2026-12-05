@@ -11,6 +11,7 @@ const areas = {
 };
 
 const icons = {
+  chat: '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.7-3.3A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 10h9m-9 4h6"/>',
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/>',
   library: '<path d="M4 19V5m5 14V5m5 14V5m6 14-3-14"/>',
   bookmark: '<path d="M6 4h12v17l-6-4-6 4z"/>',
@@ -68,6 +69,7 @@ const state = {
   server: false, demoServer: false, user: null, resources: [], users: [], activity: [], favorites: new Set(),
   page: "inicio", area: "", query: "", adminTab: "overview",
   userFilters: { query: "", role: "", status: "", area: "" },
+  supportNumber: "", helpMessages: [],
 };
 
 function icon(name) {
@@ -232,6 +234,7 @@ function libraryView() {
 }
 
 const activityLabels = {
+  "support.updated": "Contacto de ayuda actualizado",
   "user.created": "Cuenta creada", "user.updated": "Cuenta actualizada", "user.status": "Estado actualizado",
   "user.password": "Contraseña restablecida", "user.deleted": "Cuenta eliminada",
   "resource.created": "Recurso creado", "resource.updated": "Recurso actualizado", "resource.deleted": "Recurso eliminado",
@@ -343,13 +346,56 @@ function adminActivityView() {
   return `<section aria-labelledby="activity-admin-title"><div class="admin-section-head"><div><h2 id="activity-admin-title">Actividad administrativa</h2><p>Consulta cambios de acceso y contenido. El historial nunca muestra contraseñas.</p></div><button class="button secondary" type="button" data-action="refresh-activity">${icon("activity")}Actualizar</button></div>${activityList(items)}</section>`;
 }
 
+function contactButton() {
+  const href = window.UNHIA_SUPPORT.whatsappLink(state.supportNumber);
+  return href ? `<a class="button primary support-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${icon("chat")} Hablar por WhatsApp</a>`
+    : '<p class="support-unavailable">El contacto por WhatsApp aún no está disponible.</p>';
+}
+
+function helpEntry({ question, answer }) {
+  const action = answer.page === "prompts" ? "Abrir Banco de prompts" : "Ver guías";
+  return `<div class="help-turn"><div class="help-message help-question"><strong>Tú</strong><p>${escapeHtml(question)}</p></div>
+    <div class="help-message"><strong>Asistente UNHIA</strong><p>${escapeHtml(answer.text)}</p>${answer.page ? `<button class="button secondary" type="button" data-action="page" data-page="${answer.page}">${action}</button>` : ""}${answer.contact ? contactButton() : ""}</div></div>`;
+}
+
+function helpView() {
+  const choices = window.UNHIA_SUPPORT.suggestions;
+  return `<div class="page-intro"><h1>Asistente de ayuda</h1><p>Recibe orientación rápida sobre el portal, tus actividades y el Banco de prompts.</p></div>
+    <div class="help-grid"><section class="help-panel" aria-label="Chat con el asistente">
+      <div id="help-log" class="help-log" role="log" aria-label="Conversación">
+        <div class="help-message"><strong>Asistente UNHIA</strong><p>Hola. Cuéntame qué necesitas resolver o elige una pregunta para empezar.</p></div>${state.helpMessages.map(helpEntry).join("")}</div>
+      <div class="help-suggestions" aria-label="Preguntas sugeridas">${choices.map((question, index) => `<button class="button secondary" type="button" data-action="help-suggestion" data-id="${index}">${escapeHtml(question)}</button>`).join("")}</div>
+      <form id="help-form" class="help-form"><label class="field">Tu pregunta<input name="question" maxlength="500" placeholder="Ejemplo: ¿Cómo preparo una rúbrica?" required></label><button class="button primary" type="submit">Preguntar</button></form>
+    </section><aside class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</aside></div>`;
+}
+
+function askHelp(value) {
+  const question = value.trim().slice(0, 500);
+  if (!question || !state.user) return;
+  const log = root.querySelector("#help-log");
+  if (!log) return;
+  const entry = { question, answer: window.UNHIA_SUPPORT.reply(question, personalArea()) };
+  state.helpMessages.push(entry);
+  if (state.helpMessages.length > 12) {
+    state.helpMessages.shift();
+    log.querySelector(".help-turn")?.remove();
+  }
+  log.insertAdjacentHTML("beforeend", helpEntry(entry));
+  log.scrollTop = log.scrollHeight;
+}
+
+function supportAdminView() {
+  return `<section class="help-panel help-settings" aria-labelledby="support-settings-title"><h2 id="support-settings-title">Contacto del asesor</h2><p>El número aparecerá como botón de contacto en el asistente. Déjalo vacío para desactivar ese botón.</p>
+    <form class="stack" id="support-form"><label class="field">WhatsApp con código de país<input name="whatsapp" type="tel" maxlength="40" value="${escapeHtml(state.supportNumber)}" placeholder="Ejemplo: +51 seguido de 9 dígitos"></label><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Guardar contacto</button></form></section>`;
+}
+
 function adminView() {
-  const allowedTabs = ["overview", "resources", "users", "activity"];
+  const allowedTabs = ["overview", "resources", "users", "activity", "support"];
   if (!allowedTabs.includes(state.adminTab)) state.adminTab = "overview";
-  const tabs = [["overview", "Resumen"], ["resources", "Recursos"], ["users", "Usuarios"], ["activity", "Actividad"]];
+  const tabs = [["overview", "Resumen"], ["resources", "Recursos"], ["users", "Usuarios"], ["activity", "Actividad"], ["support", "Contacto"]];
   const content = state.adminTab === "overview" ? adminOverviewView()
     : state.adminTab === "resources" ? adminResourcesView()
-      : state.adminTab === "users" ? adminUsersView() : adminActivityView();
+      : state.adminTab === "users" ? adminUsersView() : state.adminTab === "support" ? supportAdminView() : adminActivityView();
   const demoNotice = isDemoMode() ? `<div class="notice demo-notice">${icon("shield")}<div><strong>Panel de demostración</strong><p>${state.server ? "Este entorno usa datos ficticios y no debe emplearse para cuentas reales." : "Los cambios se guardan solo durante esta sesión del navegador y no crean cuentas reales."}</p></div></div>` : "";
   return `<div class="page-intro admin-intro"><div><span class="eyebrow">Control del portal</span><h1>Administración</h1><p>Gestiona la biblioteca, las personas usuarias y el historial de cambios.</p></div></div>${demoNotice}
     <div class="admin-tabs-bar"><div class="tabs" role="tablist" aria-label="Secciones administrativas">${tabs.map(([id, label]) => `<button type="button" class="tab" role="tab" data-action="admin-tab" data-id="${id}" aria-selected="${state.adminTab === id}" aria-pressed="${state.adminTab === id}">${label}</button>`).join("")}</div></div>${content}`;
@@ -360,11 +406,11 @@ function renderApp() {
   const isAdmin = state.user.role === "admin";
   const demo = !state.server || state.demoServer;
   const area = personalArea();
-  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", guardados: "Mis guardados", admin: "Administración" };
+  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", ayuda: "Asistente de ayuda", guardados: "Mis guardados", admin: "Administración" };
   const initials = state.user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-  const view = state.page === "inicio" ? homeView() : state.page === "admin" ? adminView() : state.page === "prompts" ? promptBankView() : libraryView();
+  const view = state.page === "inicio" ? homeView() : state.page === "admin" ? adminView() : state.page === "prompts" ? promptBankView() : state.page === "ayuda" ? helpView() : libraryView();
   root.innerHTML = `<div class="shell"><aside class="sidebar">${brand()}
-    <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Banco de prompts", "prompts", "sparkle")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}
+    <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Banco de prompts", "prompts", "sparkle")}${pageButton("Asistente de ayuda", "ayuda", "chat")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}
     <span class="nav-label">${area ? "Mi área" : "Áreas de trabajo"}</span>${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? `<span class="nav-label">Gestión</span>${pageButton("Administración", "admin", "shield")}` : ""}</nav>
     <div class="sidebar-bottom"><a class="nav-link portal-home-link" href="./index.html">${icon("globe")}<span>Volver a la portada</span></a><div class="side-note">${icon("sparkle")}<div><strong>IA al alcance de todos</strong><span>Recursos para la comunidad académica.</span></div></div></div></aside>
     <div class="workspace"><header class="topbar"><div class="topbar-title"><span>Mi espacio</span><span aria-hidden="true">/</span><strong>${titles[state.page]}</strong></div><div class="top-actions">${demo ? '<span class="preview-badge">Modo demo</span>' : ""}
@@ -438,16 +484,21 @@ function confirmation(kind, item) {
 }
 
 async function loadSession(user) {
+  state.helpMessages = [];
+  state.supportNumber = "";
   if (state.server) {
-    const [library, accounts, audit] = await Promise.all([
+    const [library, accounts, audit, support] = await Promise.all([
       api("resources"),
       user.role === "admin" ? api("users") : null,
       user.role === "admin" ? api("activity").catch(() => ({ activity: [] })) : null,
+      api("support").catch(() => null),
     ]);
     state.resources = library.resources.map(publicResource);
     state.users = (accounts?.users ?? []).map(publicAccount);
     state.activity = (audit?.activity ?? []).map(publicActivity);
+    state.supportNumber = support?.whatsapp ?? "";
   } else {
+    state.supportNumber = readStorage("sessionStorage", "soporte-demo", "");
     state.resources = readStorage("sessionStorage", "recursos-demo", window.UNHIA_LIBRARY);
     state.users = user.role === "admin" ? readStorage("sessionStorage", "usuarios-demo", demoUsersSeed).map(publicAccount) : [];
     state.activity = user.role === "admin" ? readStorage("sessionStorage", "actividad-demo", demoActivitySeed).map(publicActivity) : [];
@@ -671,6 +722,11 @@ document.addEventListener("click", async event => {
   try {
     switch (action) {
       case "page": navigate(page, area); break;
+      case "help-suggestion": {
+        const question = window.UNHIA_SUPPORT.suggestions[Number(id)];
+        if (question) askHelp(question);
+        break;
+      }
       case "search": navigate("biblioteca"); document.querySelector("#resource-search").focus(); break;
       case "filter":
         state.area = area;
@@ -786,7 +842,16 @@ document.addEventListener("change", event => {
 
 document.addEventListener("submit", async event => {
   const form = event.target;
-  if (!["login-form", "resource-form", "user-form", "password-form"].includes(form.id)) return;
+  if (form.id === "help-form") {
+    event.preventDefault();
+    const input = form.elements.namedItem("question");
+    if (!input.value.trim()) return;
+    askHelp(input.value);
+    form.reset();
+    input.focus();
+    return;
+  }
+  if (!["login-form", "resource-form", "user-form", "password-form", "support-form"].includes(form.id)) return;
   event.preventDefault();
   const send = form.querySelector('button[type="submit"]');
   if (send.disabled) return;
@@ -799,6 +864,14 @@ document.addEventListener("submit", async event => {
     } else if (state.user?.role === "admin") {
       if (form.id === "resource-form") await saveResource(form);
       else if (form.id === "user-form") await createUser(form);
+      else if (form.id === "support-form") {
+        const whatsapp = String(new FormData(form).get("whatsapp")).trim().replace(/[\s()+-]/g, "");
+        if (whatsapp && !window.UNHIA_SUPPORT.whatsappLink(whatsapp)) throw new Error("Indica el número completo con su código de país, sin prefijo 00.");
+        state.supportNumber = state.server ? (await api("support", "PUT", { whatsapp })).whatsapp : whatsapp;
+        if (!state.server) writeStorage("sessionStorage", "soporte-demo", whatsapp);
+        form.elements.namedItem("whatsapp").value = state.supportNumber;
+        notify("Contacto guardado.");
+      }
       else await resetUserPassword(form);
     }
   } catch (error) {

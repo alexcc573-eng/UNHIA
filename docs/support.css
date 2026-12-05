@@ -1,0 +1,65 @@
+.help-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.15fr) minmax(14rem, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.help-panel {
+  min-width: 0;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--border, #d7e2db);
+  border-radius: 1.15rem;
+  background: var(--surface, #fff);
+}
+
+.help-log {
+  display: grid;
+  align-content: start;
+  gap: .75rem;
+  min-height: 10rem;
+  max-height: min(52vh, 29rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .25rem .25rem .5rem;
+}
+
+.help-turn { display: grid; gap: .75rem; }
+.help-message {
+  width: fit-content;
+  max-width: min(100%, 36rem);
+  padding: .8rem 1rem;
+  border-radius: .9rem .9rem .9rem .25rem;
+  background: #edf4ef;
+  color: #163a2b;
+  overflow-wrap: anywhere;
+}
+
+.help-question {
+  justify-self: end;
+  border-radius: .9rem .9rem .25rem .9rem;
+  background: #245943;
+  color: #fff;
+}
+
+.help-message strong { font-size: .875rem; }
+.help-message p { margin: .25rem 0 0; }
+.help-message .button { margin-block-start: .65rem; }
+.help-suggestions { display: flex; flex-wrap: wrap; gap: .5rem; padding-block: .8rem; }
+.help-suggestions button { font-size: .875rem; }
+.help-form { display: flex; align-items: end; gap: .65rem; }
+.help-form label { flex: 1; min-width: 0; }
+.help-form input { width: 100%; }
+.help-contact h2, .help-settings h2 { margin-top: 0; }
+.help-contact p, .help-settings p { margin-block: .4rem .9rem; }
+.help-settings { max-width: 36rem; }
+.support-link { width: fit-content; text-decoration: none; }
+.support-unavailable { color: #4a5c52; }
+
+@media (max-width: 760px) {
+  .help-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 420px) {
+  .help-form { display: grid; }
+}
