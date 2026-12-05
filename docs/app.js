@@ -321,7 +321,7 @@ function filteredAdminUsers() {
   return state.users.filter(user => (!term || normalize(`${user.name} ${user.email}`).includes(term))
     && (!role || user.role === role)
     && (!status || (status === "active" ? user.active : !user.active))
-    && (!area || user.area === area));
+    && (!area || (area === "general" ? user.role === "user" && !user.area : user.area === area)));
 }
 
 function activityList(items, compact = false) {
@@ -350,7 +350,7 @@ function adminOverviewView() {
     </div>
     <div class="admin-panels"><section class="admin-panel"><div class="panel-head"><div><span class="eyebrow">Cobertura</span><h2>Usuarios por área</h2></div><button class="button quiet" type="button" data-action="admin-tab" data-id="users">Gestionar usuarios</button></div>
       <div class="coverage-list">${coverage.map(item => `<div class="coverage-row"><div><span>${escapeHtml(item.label)}</span><strong>${item.count}</strong></div><span class="coverage-track"><span style="--coverage:${Math.round(item.count / maxCoverage * 100)}%"></span></span></div>`).join("")}</div>
-      <p class="panel-footnote">${members.filter(user => !user.area).length} cuenta(s) aún sin área asignada.</p>
+      <p class="panel-footnote">${members.filter(user => !user.area).length} cuenta(s) con perfil General.</p>
     </section>
     <section class="admin-panel"><div class="panel-head"><div><span class="eyebrow">Trazabilidad</span><h2>Actividad reciente</h2></div><button class="button quiet" type="button" data-action="admin-tab" data-id="activity">Ver historial</button></div>${activityList(recent, true)}</section></div>
   </section>`;
@@ -365,20 +365,20 @@ function adminResourcesView() {
 function userRowsMarkup() {
   const users = filteredAdminUsers();
   const rows = users.map(user => {
-    const area = areas[user.area]?.label ?? "Sin área";
-    const actions = user.role === "admin" ? '<span class="protected-account">Cuenta protegida</span>' : `<div class="row-actions user-actions"><button class="icon-button" type="button" data-action="edit-user" data-id="${escapeHtml(user.id)}" aria-label="Editar a ${escapeHtml(user.name)}" title="Editar cuenta">${icon("edit")}</button><button class="icon-button" type="button" data-action="reset-password" data-id="${escapeHtml(user.id)}" aria-label="Restablecer contraseña de ${escapeHtml(user.name)}" title="Restablecer contraseña">${icon("key")}</button><button class="button quiet status-action" type="button" data-action="toggle-user" data-id="${escapeHtml(user.id)}">${icon(user.active ? "pause" : "play")}${user.active ? "Suspender" : "Reactivar"}</button><button class="icon-button danger-icon" type="button" data-action="delete-user" data-id="${escapeHtml(user.id)}" aria-label="Eliminar a ${escapeHtml(user.name)}" title="Eliminar cuenta">${icon("close")}</button></div>`;
+    const area = user.role === "admin" ? "—" : areas[user.area]?.label ?? "General";
+    const actions = user.role === "admin" ? '<span class="protected-account">Cuenta protegida</span>' : `<div class="row-actions user-actions"><button class="button quiet status-action" type="button" data-action="edit-user" data-id="${escapeHtml(user.id)}" aria-label="Editar perfil de ${escapeHtml(user.name)}">${icon("edit")}Editar perfil</button><button class="icon-button" type="button" data-action="reset-password" data-id="${escapeHtml(user.id)}" aria-label="Restablecer contraseña de ${escapeHtml(user.name)}" title="Restablecer contraseña">${icon("key")}</button><button class="button quiet status-action" type="button" data-action="toggle-user" data-id="${escapeHtml(user.id)}">${icon(user.active ? "pause" : "play")}${user.active ? "Suspender" : "Reactivar"}</button><button class="button danger danger-icon status-action" type="button" data-action="delete-user" data-id="${escapeHtml(user.id)}" aria-label="Eliminar cuenta de ${escapeHtml(user.name)}">${icon("close")}Eliminar</button></div>`;
     return `<tr><td><div class="user-identity"><span class="mini-avatar">${escapeHtml(userInitials(user))}</span><span><strong>${escapeHtml(user.name)}</strong><small>${escapeHtml(user.email)}</small></span></div></td><td><span class="role-badge">${user.role === "admin" ? "Administrador" : "Usuario"}</span></td><td><span class="area-pill" data-area="${escapeHtml(user.area)}">${escapeHtml(area)}</span></td><td><span class="status-badge" data-status="${user.active ? "active" : "inactive"}">${user.active ? "Activa" : "Suspendida"}</span></td><td>${actions}</td></tr>`;
   }).join("");
-  return `<div class="results-summary" aria-live="polite"><strong>${users.length}</strong> de ${state.users.length} cuenta(s)</div><div class="table-wrap users-table"><table><caption class="sr-only">Cuentas del portal</caption><thead><tr><th scope="col">Persona</th><th scope="col">Rol</th><th scope="col">Área</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody>${rows || '<tr><td colspan="5"><div class="table-empty">No hay cuentas que coincidan con estos filtros.</div></td></tr>'}</tbody></table></div>`;
+  return `<div class="results-summary" aria-live="polite"><strong>${users.length}</strong> de ${state.users.length} cuenta(s)</div><div class="table-wrap users-table"><table><caption class="sr-only">Cuentas del portal</caption><thead><tr><th scope="col">Persona</th><th scope="col">Rol</th><th scope="col">Enfoque</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody>${rows || '<tr><td colspan="5"><div class="table-empty">No hay cuentas que coincidan con estos filtros.</div></td></tr>'}</tbody></table></div>`;
 }
 
 function adminUsersView() {
   const selected = (value, current) => value === current ? "selected" : "";
-  return `<section aria-labelledby="users-admin-title"><div class="admin-section-head"><div><h2 id="users-admin-title">Personas y accesos</h2><p>Asigna un área de trabajo y controla el estado de cada cuenta.</p></div><button class="button primary" type="button" data-action="new-user">${icon("plus")}Crear usuario</button></div>
+  return `<section aria-labelledby="users-admin-title"><div class="admin-section-head"><div><h2 id="users-admin-title">Cuentas de usuario</h2><p>Crea cuentas, cambia su enfoque o retira su acceso al portal.</p></div><button class="button primary" type="button" data-action="new-user">${icon("plus")}Crear cuenta</button></div>
     <div class="admin-filters"><label class="search admin-user-search">${icon("search")}<span class="sr-only">Buscar por nombre o correo</span><input id="user-search" type="search" placeholder="Buscar por nombre o correo" value="${escapeHtml(state.userFilters.query)}"></label>
       <label class="compact-field"><span>Rol</span><select id="user-role-filter"><option value="">Todos</option><option value="user" ${selected("user", state.userFilters.role)}>Usuarios</option><option value="admin" ${selected("admin", state.userFilters.role)}>Administradores</option></select></label>
       <label class="compact-field"><span>Estado</span><select id="user-status-filter"><option value="">Todos</option><option value="active" ${selected("active", state.userFilters.status)}>Activas</option><option value="inactive" ${selected("inactive", state.userFilters.status)}>Suspendidas</option></select></label>
-      <label class="compact-field"><span>Área</span><select id="user-area-filter"><option value="">Todas</option>${Object.entries(areas).map(([id, area]) => `<option value="${id}" ${selected(id, state.userFilters.area)}>${escapeHtml(area.label)}</option>`).join("")}</select></label>
+      <label class="compact-field"><span>Enfoque</span><select id="user-area-filter"><option value="">Todos</option><option value="general" ${selected("general", state.userFilters.area)}>General</option>${Object.entries(areas).map(([id, area]) => `<option value="${id}" ${selected(id, state.userFilters.area)}>${escapeHtml(area.label)}</option>`).join("")}</select></label>
     </div><div id="user-results">${userRowsMarkup()}</div></section>`;
 }
 
@@ -493,13 +493,13 @@ function resourceEditor(resource) {
 
 function userEditor(user = null) {
   const edit = Boolean(user);
-  showDialog(edit ? "Editar cuenta" : "Crear usuario", `<form id="user-form" class="stack" data-id="${escapeHtml(user?.id ?? "")}">
+  showDialog(edit ? "Editar perfil de cuenta" : "Crear cuenta", `<form id="user-form" class="stack" data-id="${escapeHtml(user?.id ?? "")}">
     <label class="field">Nombre<input name="name" autocomplete="off" maxlength="100" required value="${escapeHtml(user?.name)}"></label>
     <label class="field">Correo<input name="email" type="email" autocomplete="off" maxlength="254" ${edit ? "readonly" : "required"} value="${escapeHtml(user?.email)}">${edit ? "<small>El correo identifica la cuenta y no se modifica desde este panel.</small>" : ""}</label>
-    <label class="field">Área de trabajo<select name="area"><option value="">Sin área asignada</option>${Object.entries(areas).map(([id, area]) => `<option value="${id}" ${user?.area === id ? "selected" : ""}>${escapeHtml(area.label)}</option>`).join("")}</select></label>
+    <label class="field">Enfoque de la cuenta<select name="area" aria-describedby="user-focus-note" required>${edit ? "" : '<option value="" selected disabled>Selecciona un enfoque</option>'}<option value="general" ${edit && !user.area ? "selected" : ""}>General</option>${Object.entries(areas).map(([id, area]) => `<option value="${id}" ${user?.area === id ? "selected" : ""}>${escapeHtml(area.label)}</option>`).join("")}</select><small id="user-focus-note">El enfoque personaliza el menú y la biblioteca. El Banco de prompts completo está disponible para todos.</small></label>
     ${edit ? "" : '<label class="field">Contraseña inicial<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><small>Usa al menos 12 caracteres. No se mostrará en el historial.</small></label>'}
     <label class="check-field"><input name="active" type="checkbox" ${user?.active !== false ? "checked" : ""}><span><strong>Cuenta activa</strong><small>Permite iniciar sesión en el portal.</small></span></label>
-    <p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Cancelar</button><button type="submit" class="button primary">${edit ? "Guardar cambios" : "Crear usuario"}</button></div>
+    <p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Cancelar</button><button type="submit" class="button primary">${edit ? "Guardar cambios" : "Crear cuenta"}</button></div>
   </form>`);
 }
 
@@ -520,8 +520,8 @@ function statusConfirmation(user) {
 
 function confirmation(kind, item) {
   const resource = kind === "resource";
-  showDialog(resource ? "Eliminar recurso" : "Eliminar usuario", `<p>${resource ? "Se retirará de la biblioteca" : "Se revocará el acceso de"} <strong>${escapeHtml(resource ? item.title : item.name)}</strong>.</p>
-    <p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="button secondary" data-action="close-dialog">Cancelar</button><button class="button danger" type="button" data-action="confirm-${kind}" data-id="${escapeHtml(item.id)}">Eliminar</button></div>`);
+  showDialog(resource ? "Eliminar recurso" : "Eliminar cuenta", `<p>${resource ? "Se retirará de la biblioteca" : "Se eliminará la cuenta de"} <strong>${escapeHtml(resource ? item.title : item.name)}</strong>.</p>${resource ? "" : '<p>La eliminación es definitiva y cierra sus sesiones abiertas.</p>'}
+    <p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="button secondary" data-action="close-dialog">Cancelar</button><button class="button danger" type="button" data-action="confirm-${kind}" data-id="${escapeHtml(item.id)}">${resource ? "Eliminar" : "Eliminar cuenta"}</button></div>`);
 }
 
 async function loadSession(user) {
@@ -630,10 +630,12 @@ async function saveResource(form) {
 async function createUser(form) {
   const fields = Object.fromEntries(new FormData(form));
   fields.name = fields.name.trim();
-  fields.area = fields.area.trim();
+  fields.area = fields.area?.trim();
   fields.active = form.elements.active.checked;
   const id = form.dataset.id;
   if (!fields.name) throw new Error("Ingresa un nombre.");
+  if (fields.area === "general") fields.area = "";
+  else if (!Object.hasOwn(areas, fields.area)) throw new Error("Selecciona un enfoque para la cuenta.");
   if (id) {
     const existing = state.users.find(user => user.id === id && user.role === "user");
     if (!existing) throw new Error("No se encontró una cuenta editable.");
@@ -656,6 +658,7 @@ async function createUser(form) {
       : publicAccount({ id: makeId(), name: fields.name, email: fields.email, role: "user", active: fields.active, area: fields.area });
     state.users = [...state.users, created];
     if (!state.server) {
+      demoAccounts.push({ ...created, password: fields.password });
       storeDemoUsers();
       logDemoActivity("user.created", `Se creó la cuenta ficticia de ${created.name}.`);
     } else {
@@ -663,8 +666,11 @@ async function createUser(form) {
     }
   }
   dialog.close();
+  if (state.adminTab === "users" && !id) {
+    state.userFilters = { query: "", role: "", status: "", area: "" };
+  }
   renderApp();
-  notify(id ? "Cuenta actualizada." : "Usuario creado.");
+  notify(id ? "Cuenta actualizada." : "Cuenta creada.");
 }
 
 async function updateUserAccess(user, changes, action, detail) {
@@ -706,6 +712,7 @@ async function toggleUserStatus(user) {
 async function removeItem(kind, id) {
   const resource = kind === "resource";
   const item = resource ? state.resources.find(entry => entry.id === id) : state.users.find(entry => entry.id === id);
+  if (!resource && item?.role !== "user") throw new Error("Esta cuenta está protegida.");
   if (state.server) await api(`${resource ? "resources" : "users"}/${encodeURIComponent(id)}`, "DELETE");
   if (resource) {
     state.resources = state.resources.filter(item => item.id !== id);
