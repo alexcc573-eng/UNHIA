@@ -170,3 +170,7 @@
 @media (max-width: 420px) {
   .help-form { display: grid; }
 }
+
+.account-plan { margin-bottom: 1.5rem; }
+.account-plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.request-status[data-request-status="activated"] { background: #d9f0df; color: #23523a; }

@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 import defaultResourcesImport from './docs/library.js';
+import promptCatalog from './docs/prompts.js';
 import { generateUniReply, parseUniRequest, reserveInputTokens, uniProviders } from './uni-ai.mjs';
 import { initializeMasiCredits, readMasiBalance, reserveMasiCredits, setMasiLimit, settleMasiCredits } from './masi-credits.mjs';
 
@@ -172,6 +173,11 @@ function cleanPassword(value, { creation = false } = {}) {
   return value;
 }
 
+function cleanPlan(value = 'full') {
+  if (value !== 'lite' && value !== 'full') throw new HttpError(400, 'Selecciona un plan válido.');
+  return value;
+}
+
 function cleanUserArea(value, { optional = false } = {}) {
   if (value === undefined && optional) return '';
   if (typeof value !== 'string') {
@@ -295,14 +301,17 @@ function migrateUsersTable(database) {
       CHECK (area IN ('', 'docencia', 'estudio', 'investigacion'));
     `);
   }
+  if (!columns.has('plan')) {
+    database.exec("ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'full' CHECK (plan IN ('lite', 'full'))");
+  }
 }
 
 const ACCOUNT_REQUESTS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS account_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL CHECK (kind IN ('new', 'renewal', 'personal')),
-    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'closed')),
+    kind TEXT NOT NULL CHECK (kind IN ('new', 'renewal', 'personal', 'subscription')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'closed', 'activated')),
     note TEXT NOT NULL DEFAULT '',
     reply TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL,
@@ -313,7 +322,7 @@ function initializeAccountRequests(database) {
   database.exec('BEGIN IMMEDIATE');
   try {
     const schema = database.prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'account_requests'").get();
-    if (schema && !schema.sql.includes("'personal'")) {
+    if (schema && !schema.sql.includes("'subscription'")) {
       database.exec(`
         ALTER TABLE account_requests RENAME TO old_account_requests;
         ${ACCOUNT_REQUESTS_SCHEMA}
@@ -328,7 +337,7 @@ function initializeAccountRequests(database) {
     }
     database.exec(`
       CREATE UNIQUE INDEX IF NOT EXISTS account_requests_open_idx
-        ON account_requests(user_id, kind) WHERE status <> 'closed';
+        ON account_requests(user_id, kind) WHERE status IN ('pending', 'reviewing');
       CREATE INDEX IF NOT EXISTS account_requests_user_idx ON account_requests(user_id, id DESC);
       COMMIT;
     `);
@@ -355,6 +364,7 @@ function initializeDatabase() {
       active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
       area TEXT NOT NULL DEFAULT ''
         CHECK (area IN ('', 'docencia', 'estudio', 'investigacion')),
+      plan TEXT NOT NULL DEFAULT 'full' CHECK (plan IN ('lite', 'full')),
       created_at INTEGER NOT NULL
     );
 
@@ -485,11 +495,11 @@ function seedResources() {
   });
 }
 
-function insertUser({ name, email, password, role, active = true, area = '' }) {
+function insertUser({ name, email, password, role, active = true, area = '', plan = 'full' }) {
   const result = db.prepare(`
-    INSERT INTO users (name, email, password_hash, role, active, area, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(name, email, hashPassword(password), role, active ? 1 : 0, area, Date.now());
+    INSERT INTO users (name, email, password_hash, role, active, area, plan, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(name, email, hashPassword(password), role, active ? 1 : 0, area, plan, Date.now());
   return Number(result.lastInsertRowid);
 }
 
@@ -653,6 +663,7 @@ function toUser(row) {
     role: row.role,
     active: row.active !== 0,
     area: row.area ?? '',
+    plan: row.plan,
   };
 }
 
@@ -716,7 +727,7 @@ function findSession(request) {
   if (!token || !/^[A-Za-z0-9_-]{40,100}$/.test(token)) return null;
   const tokenHash = sessionTokenHash(token);
   const row = db.prepare(`
-    SELECT u.id, u.name, u.email, u.role, u.active, u.area, s.expires_at
+    SELECT u.id, u.name, u.email, u.role, u.active, u.area, u.plan, s.expires_at
     FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ?
@@ -850,13 +861,13 @@ function enforceWriteOrigin(request) {
 }
 
 function normalizeUserPatch(body) {
-  const allowed = new Set(['active', 'area', 'name', 'password']);
+  const allowed = new Set(['active', 'area', 'name', 'password', 'plan']);
   const keys = Object.keys(body);
   if (keys.length === 0) {
     throw new HttpError(400, 'Envía al menos un campo para actualizar.');
   }
   if (keys.some((key) => !allowed.has(key))) {
-    throw new HttpError(400, 'Solo se pueden actualizar nombre, estado, área o contraseña.');
+    throw new HttpError(400, 'Solo se pueden actualizar nombre, estado, área, plan o contraseña.');
   }
 
   const patch = {};
@@ -866,6 +877,7 @@ function normalizeUserPatch(body) {
     }
     patch.active = body.active;
   }
+  if (Object.hasOwn(body, 'plan')) patch.plan = cleanPlan(body.plan);
   if (Object.hasOwn(body, 'area')) patch.area = cleanUserArea(body.area);
   if (Object.hasOwn(body, 'name')) {
     patch.name = cleanText(body.name, 'El nombre', { min: 2, max: 100 });
@@ -876,12 +888,12 @@ function normalizeUserPatch(body) {
   return patch;
 }
 
-const ACCOUNT_REQUEST_SELECT = `SELECT r.*, u.name AS user_name, u.email AS user_email
+const ACCOUNT_REQUEST_SELECT = `SELECT r.*, u.name AS user_name, u.email AS user_email, u.plan AS user_plan, u.active AS user_active
   FROM account_requests r JOIN users u ON u.id = r.user_id`;
 
 function accountRequestJson(row) {
   return { id: String(row.id), userId: String(row.user_id), userName: row.user_name, userEmail: row.user_email,
-    kind: row.kind, status: row.status, note: row.note, reply: row.reply,
+    userPlan: row.user_plan, userActive: Boolean(row.user_active), kind: row.kind, status: row.status, note: row.note, reply: row.reply,
     createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString() };
 }
 
@@ -909,13 +921,14 @@ function reserveUniTurn(userId) {
 
 async function handleUni(request, response) {
   const user = requireUser(request);
-  const providers = DEMO_MODE ? [] : uniProviders();
+  const providers = DEMO_MODE || user.plan === 'lite' ? [] : uniProviders();
   const provider = providers[0] ?? null;
   if (request.method === 'GET') {
-    sendJson(response, 200, { enabled: Boolean(provider), provider, providers, balance: readMasiBalance(db, String(user.id)) });
+    sendJson(response, 200, { enabled: Boolean(provider), provider, providers, balance: user.plan === 'lite' ? null : readMasiBalance(db, String(user.id)) });
     return;
   }
   if (request.method !== 'POST') methodNotAllowed(['GET', 'POST']);
+  if (user.plan === 'lite') throw new HttpError(403, 'El plan Lite incluye Masi en modo guiado.');
   if (!provider) throw new HttpError(503, 'Masi todavía está en modo guiado.');
   const input = parseUniRequest(await readJsonBody(request));
   if (!input) throw new HttpError(400, 'El mensaje o el historial es demasiado largo o tiene un formato inválido.');
@@ -971,7 +984,51 @@ function creditAdminJson() {
   return { portal, accounts };
 }
 
+const litePrompts = ['01', '02', '03', '04', '05', '06', '07', '08', '10', '11', '12', '17']
+  .map(category => promptCatalog.prompts.find(prompt => prompt.category === category))
+  .filter(Boolean);
+const registrationTimes = [];
+
 async function handleApi(request, response, pathname) {
+  if (pathname === '/api/prompts') {
+    if (request.method !== 'GET') methodNotAllowed(['GET']);
+    const { plan } = requireUser(request);
+    const prompts = plan === 'lite' ? litePrompts : promptCatalog.prompts;
+    const categories = Object.fromEntries([...new Set(prompts.map(prompt => prompt.category))]
+      .sort().map(category => [category, promptCatalog.categories[category]]));
+    sendJson(response, 200, { prompts, categories });
+    return;
+  }
+
+  if (pathname === '/api/register') {
+    if (request.method !== 'POST') methodNotAllowed(['POST']);
+    if (DEMO_MODE) throw new HttpError(403, 'El registro está disponible en el portal publicado.');
+    const body = await readJsonBody(request);
+    const name = cleanText(body.name, 'El nombre', { min: 2, max: 100 });
+    const email = cleanEmail(body.email);
+    const password = cleanPassword(body.password, { creation: true });
+    const area = cleanUserArea(body.area, { optional: true });
+    const now = Date.now();
+    while (registrationTimes.length && registrationTimes[0] <= now - 60_000) registrationTimes.shift();
+    if (registrationTimes.length >= 30) throw new HttpError(429, 'Hay demasiados registros en este momento. Intenta de nuevo en un minuto.');
+    registrationTimes.push(now);
+
+    const previousSession = findSession(request);
+    const user = withTransaction(() => {
+      if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) {
+        throw new HttpError(409, 'Ese correo ya tiene una cuenta. Inicia sesión.');
+      }
+      const plan = 'lite';
+      const id = insertUser({ name, email, password, role: 'user', area, plan });
+      if (previousSession) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(previousSession.tokenHash);
+      logActivity('Registro público', 'user.created', `Cuenta Lite #${id} creada: ${email}.`);
+      createSession(id, response);
+      return { id, name, email, role: 'user', active: true, area, plan };
+    });
+    sendJson(response, 201, { user });
+    return;
+  }
+
   if (pathname === '/api/uni') return handleUni(request, response);
   if (pathname === '/api/masi-credits') {
     const admin = requireAdministrator(request);
@@ -997,18 +1054,21 @@ async function handleApi(request, response, pathname) {
     const user = requireUser(request);
     if (request.method === 'GET') {
       const rows = user.role === 'admin'
-        ? db.prepare(`${ACCOUNT_REQUEST_SELECT} ORDER BY (r.status = 'closed'), r.id DESC`).all()
+        ? db.prepare(`${ACCOUNT_REQUEST_SELECT} ORDER BY (r.status IN ('closed', 'activated')), r.id DESC`).all()
         : db.prepare(`${ACCOUNT_REQUEST_SELECT} WHERE r.user_id = ? ORDER BY r.id DESC`).all(user.id);
       sendJson(response, 200, { requests: rows.map(accountRequestJson) });
       return;
     }
     if (request.method === 'POST') {
       const body = await readJsonBody(request);
-      if (!['new', 'renewal', 'personal'].includes(body.kind)) throw new HttpError(400, 'Selecciona una solicitud válida.');
+      if (!['new', 'renewal', 'personal', 'subscription'].includes(body.kind)) throw new HttpError(400, 'Selecciona una solicitud válida.');
       const note = requestText(body.note);
       let id;
       withTransaction(() => {
-        if (db.prepare("SELECT 1 FROM account_requests WHERE user_id = ? AND kind = ? AND status <> 'closed'").get(user.id, body.kind)) {
+        if (body.kind === 'subscription' && db.prepare('SELECT plan FROM users WHERE id = ?').get(user.id)?.plan !== 'lite') {
+          throw new HttpError(409, 'Tu cuenta ya tiene el plan completo.');
+        }
+        if (db.prepare("SELECT 1 FROM account_requests WHERE user_id = ? AND kind = ? AND status IN ('pending', 'reviewing')").get(user.id, body.kind)) {
           throw new HttpError(409, 'Ya tienes una solicitud de este tipo sin resolver.');
         }
         const now = Date.now();
@@ -1027,12 +1087,19 @@ async function handleApi(request, response, pathname) {
     const admin = requireAdministrator(request);
     const id = parseId(accountRequestMatch[1]);
     const body = await readJsonBody(request);
-    if (!['reviewing', 'closed'].includes(body.status)) throw new HttpError(400, 'Selecciona un estado válido.');
+    if (!['reviewing', 'closed', 'activated'].includes(body.status)) throw new HttpError(400, 'Selecciona un estado válido.');
     const reply = requestText(body.reply);
     withTransaction(() => {
-      const existing = db.prepare('SELECT status FROM account_requests WHERE id = ?').get(id);
+      const existing = db.prepare(`${ACCOUNT_REQUEST_SELECT} WHERE r.id = ?`).get(id);
       if (!existing) throw new HttpError(404, 'No se encontró la solicitud.');
-      if (existing.status === 'closed') throw new HttpError(409, 'Esta solicitud ya está cerrada.');
+      if (['closed', 'activated'].includes(existing.status)) throw new HttpError(409, 'Esta solicitud ya está resuelta.');
+      if (body.status === 'activated') {
+        if (existing.kind !== 'subscription' || !existing.user_active) {
+          throw new HttpError(409, 'Solo se puede activar una suscripción para una cuenta activa.');
+        }
+        db.prepare("UPDATE users SET plan = 'full' WHERE id = ?").run(existing.user_id);
+        logActivity(activityActor(admin), 'user.updated', `Plan Completo activado para el usuario #${existing.user_id} (solicitud #${id}).`);
+      }
       db.prepare('UPDATE account_requests SET status = ?, reply = ?, updated_at = ? WHERE id = ?').run(body.status, reply, Date.now(), id);
       logActivity(activityActor(admin), 'request.updated', `Se actualizó la solicitud de cuenta #${id}.`);
     });
@@ -1111,7 +1178,7 @@ async function handleApi(request, response, pathname) {
       throw new HttpError(401, 'Correo o contraseña incorrectos.');
     }
     const row = db.prepare(`
-      SELECT id, name, email, role, active, area, password_hash FROM users WHERE email = ?
+      SELECT id, name, email, role, active, area, plan, password_hash FROM users WHERE email = ?
     `).get(email);
     const valid = verifyPassword(password, row?.password_hash ?? DUMMY_PASSWORD_HASH);
     if (!row || !valid) {
@@ -1249,7 +1316,7 @@ async function handleApi(request, response, pathname) {
     const actor = requireAdministrator(request);
     if (request.method === 'GET') {
       const users = db.prepare(`
-        SELECT id, name, email, role, active, area
+        SELECT id, name, email, role, active, area, plan
         FROM users
         ORDER BY role, name COLLATE NOCASE, id
       `).all().map(toUser);
@@ -1265,8 +1332,10 @@ async function handleApi(request, response, pathname) {
       if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) {
         throw new HttpError(409, 'Ya existe un usuario con ese correo electrónico.');
       }
+      const plan = cleanPlan(body.plan);
+      const active = Object.hasOwn(body, 'active') ? normalizeUserPatch({ active: body.active }).active : true;
       const id = withTransaction(() => {
-        const userId = insertUser({ name, email, password, role: 'user', area });
+        const userId = insertUser({ name, email, password, role: 'user', area, plan, active });
         logActivity(
           activityActor(actor),
           'user.created',
@@ -1275,7 +1344,7 @@ async function handleApi(request, response, pathname) {
         return userId;
       });
       sendJson(response, 201, {
-        user: { id, name, email, role: 'user', active: true, area },
+        user: { id, name, email, role: 'user', active, area, plan },
       });
       return;
     }
@@ -1287,14 +1356,14 @@ async function handleApi(request, response, pathname) {
     const actor = requireAdministrator(request);
     const id = parseId(userMatch[1]);
     const target = db.prepare(`
-      SELECT id, name, email, role, active, area FROM users WHERE id = ?
+      SELECT id, name, email, role, active, area, plan FROM users WHERE id = ?
     `).get(id);
     if (!target) throw new HttpError(404, 'El usuario no existe.');
 
     if (request.method === 'PATCH') {
       const patch = normalizeUserPatch(await readJsonBody(request));
-      if (target.role === 'admin' && patch.active === false) {
-        throw new HttpError(400, 'No se puede suspender una cuenta administradora.');
+      if (target.role === 'admin' && (patch.active === false || patch.plan === 'lite')) {
+        throw new HttpError(400, 'Una cuenta administradora debe mantenerse activa y con acceso completo.');
       }
 
       const assignments = [];
@@ -1313,6 +1382,11 @@ async function handleApi(request, response, pathname) {
         assignments.push('area = ?');
         values.push(patch.area);
         editedFields.push('área');
+      }
+      if (patch.plan !== undefined && patch.plan !== target.plan) {
+        assignments.push('plan = ?');
+        values.push(patch.plan);
+        editedFields.push('plan');
       }
       if (statusChanged) {
         assignments.push('active = ?');
@@ -1353,7 +1427,7 @@ async function handleApi(request, response, pathname) {
           );
         }
         return db.prepare(`
-          SELECT id, name, email, role, active, area FROM users WHERE id = ?
+          SELECT id, name, email, role, active, area, plan FROM users WHERE id = ?
         `).get(id);
       });
       sendJson(response, 200, { user: toUser(updated) });
@@ -1427,6 +1501,7 @@ async function serveStatic(request, response, pathname) {
     throw new HttpError(404, 'El archivo solicitado no existe.');
   }
 
+  if (relativePath === 'prompts.js') throw new HttpError(404, 'El archivo solicitado no existe.');
   const extension = path.extname(relativePath).toLowerCase();
   const contentType = MIME_TYPES.get(extension);
   if (!contentType) throw new HttpError(404, 'El archivo solicitado no existe.');

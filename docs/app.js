@@ -83,7 +83,7 @@ const state = {
   supportNumber: "", promotion: "", helpMessages: [], uniDraft: null,
   uniAI: false, uniProviders: [], uniMode: "chat", uniHistory: [], uniPending: null,
   masiBalance: null, masiAdmin: null,
-  accountRequests: null,
+  accountRequests: null, prompts: [], promptCategories: {},
 };
 
 function icon(name) {
@@ -104,8 +104,8 @@ function writeStorage(storage, key, value) {
   catch { /* The portal remains usable with browser storage disabled. */ }
 }
 
-function publicAccount({ id, name, email, role, active = true, area = "" }) {
-  return { id: String(id), name, email, role, active: active !== false, area: areas[area] ? area : "" };
+function publicAccount({ id, name, email, role, active = true, area = "", plan = "full" }) {
+  return { id: String(id), name, email, role, active: active !== false, area: areas[area] ? area : "", plan };
 }
 
 function publicResource(resource) { return { ...resource, id: String(resource.id) }; }
@@ -165,11 +165,24 @@ function loginView(error = "") {
           <p class="form-error" role="alert" ${error ? "" : "hidden"}>${escapeHtml(error)}</p>
           <button class="button primary" type="submit">Iniciar sesión</button>
         </form>
-        ${demo ? `<div class="login-actions"><p>Explora con una cuenta de demostración.</p><button class="button secondary" type="button" data-action="demo-login" data-id="0">Probar como usuario</button><button class="button secondary" type="button" data-action="demo-login" data-id="1">Probar como administrador</button></div>` : ""}
+        ${demo ? `<div class="login-actions"><p>Explora con una cuenta de demostración.</p><button class="button secondary" type="button" data-action="demo-login" data-id="0">Probar como usuario</button><button class="button secondary" type="button" data-action="demo-login" data-id="1">Probar como administrador</button></div>` : `<div class="login-actions"><p>¿Primera vez en UNHIA?</p><a class="button secondary" href="./portal.html?registro=1">Crear cuenta Lite gratis</a></div>`}
       </div>
     </section>
     <aside class="login-art"><div><p class="hero-label">UNHIA</p><h2>Enseña, estudia e investiga con mejores recursos.</h2><p>Guías y plantillas para cada etapa de tu trabajo académico.</p></div><img src="./hero.png" alt=""></aside>
   </main>`;
+}
+
+function registerView() {
+  loginView();
+  root.querySelector(".login-card").innerHTML = `<h1>Crea tu cuenta Lite</h1>
+    <p>Empieza gratis con Masi en modo guiado y una selección de prompts.</p>
+    <form id="register-form" class="stack">
+      <label class="field">Nombre<input name="name" autocomplete="name" minlength="2" maxlength="100" required></label>
+      <label class="field">Correo electrónico<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+      <label class="field">Contraseña<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><small>Usa al menos 12 caracteres.</small></label>
+      <label class="field">Tu enfoque<select name="area"><option value="">General</option>${Object.entries(areas).map(([id, area]) => `<option value="${id}">${escapeHtml(area.label)}</option>`).join("")}</select></label>
+      <p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Crear cuenta gratis</button>
+    </form><div class="login-actions"><a class="button secondary" href="./portal.html">Ya tengo una cuenta</a></div>`;
 }
 
 function resourceLabel(resource) {
@@ -204,14 +217,14 @@ function homeView() {
   const preferred = areas[personalArea()];
   const links = [
     ["prompts", "sparkle", "Banco de prompts", `${availablePrompts().length} prompts para personalizar`],
-    ["ayuda", "robot", "Asistente Masi", "Crea tu propio prompt"],
+    ["ayuda", "robot", "Asistente Masi", state.user.plan === "lite" ? "Modo guiado" : "Crea tu propio prompt"],
     ["biblioteca", "library", "Biblioteca", "Guías para tus actividades"],
     ["guardados", "bookmark", "Mis guardados", "Tus recursos favoritos"],
-    ["cuentas", "key", "Cuentas de ChatGPT", "Solicita una cuenta o renovación"],
+    ["cuentas", "key", "Planes y cuentas", "Suscripción y cuentas de ChatGPT"],
     ["avisos", "bell", "Avisos y promociones", "Novedades de UNHIA"],
   ];
   return `<section class="portal-welcome" aria-labelledby="hero-title">
-    <div><p class="welcome-label">Tu espacio académico</p><h1 id="hero-title">¡Te damos la bienvenida!</h1><p>Aprende, crea e investiga con UNHIA.</p></div>
+    <div><p class="welcome-label">${state.user.plan === "lite" ? "Tu cuenta Lite" : "Tu espacio académico"}</p><h1 id="hero-title">¡Te damos la bienvenida!</h1><p>Aprende, crea e investiga con UNHIA.</p></div>
     <div class="welcome-art" aria-hidden="true"><img src="./logo.svg" alt="" width="112" height="112"></div>
     <form id="home-search" class="workspace-search" role="search"><label class="sr-only" for="home-query">Buscar en el Banco de prompts</label>${icon("search")}<input id="home-query" name="query" type="search" placeholder="Busca un prompt…" maxlength="160"><button type="submit">Buscar</button></form>
   </section><section class="section-block" aria-labelledby="quick-title"><h2 id="quick-title" class="portal-section-title">Accesos rápidos</h2><div class="quick-grid">${links.map(([page, art, label, detail]) => `<button class="quick-card" type="button" data-action="page" data-page="${page}"><span class="shortcut-icon">${icon(art)}</span><strong>${label}</strong><span>${detail}</span></button>`).join("")}</div></section>
@@ -260,7 +273,7 @@ function libraryView() {
 }
 
 const activityLabels = {
-  "request.updated": "Solicitud de ChatGPT revisada",
+  "request.updated": "Solicitud revisada",
   "support.updated": "Contacto de ayuda actualizado",
   "promotion.updated": "Aviso de promociones actualizado",
   "masi.limit": "Cupo de Masi actualizado",
@@ -270,11 +283,11 @@ const activityLabels = {
 };
 
 function availablePrompts() {
-  return window.UNHIA_PROMPTS ?? [];
+  return state.prompts;
 }
 
 function promptCategory(prompt) {
-  return window.UNHIA_PROMPT_CATEGORIES?.[prompt.category] ?? "";
+  return state.promptCategories[prompt.category] ?? "";
 }
 
 const promptGroups = {
@@ -339,10 +352,10 @@ function hasPromptFilters() {
 
 function promptBankView() {
   const { query, group, category, purpose } = state.promptFilters;
-  const categories = Object.entries(window.UNHIA_PROMPT_CATEGORIES ?? {});
+  const categories = Object.entries(state.promptCategories);
   const purposes = [...new Set(availablePrompts().map(prompt => prompt.purpose))].sort((a, b) => a.localeCompare(b, "es"));
   const featured = ["MUL-011", "EDU-021", "MUL-005"].map(id => availablePrompts().find(prompt => prompt.id === id)).filter(Boolean);
-  return `<div class="page-intro prompt-intro"><h1>Explora los prompts</h1><p>Elige una categoría o busca una instrucción para personalizarla y usarla con IA.</p></div>
+  return `<div class="page-intro prompt-intro"><h1>Explora los prompts</h1><p>${state.user.plan === "lite" ? `Tu cuenta Lite incluye ${availablePrompts().length} prompts seleccionados.` : "Elige una categoría o busca una instrucción para personalizarla y usarla con IA."}</p>${state.user.plan === "lite" ? `<button class="button secondary" type="button" data-action="page" data-page="cuentas">Ver plan Completo</button>` : ""}</div>
     <div class="prompt-tools"><label class="workspace-search prompt-search">${icon("search")}<span class="sr-only">Buscar prompts</span><input id="prompt-search" type="search" placeholder="Buscar entre ${availablePrompts().length} prompts…" value="${escapeHtml(query)}"></label>
     <details class="prompt-more" ${category || purpose ? "open" : ""}><summary class="button secondary">${icon("filter")} Filtros</summary>
     <div class="prompt-filter-bar">
@@ -429,14 +442,14 @@ function userRowsMarkup() {
   const rows = users.map(user => {
     const area = user.role === "admin" ? "—" : areas[user.area]?.label ?? "General";
     const actions = user.role === "admin" ? '<span class="protected-account">Cuenta protegida</span>' : `<div class="row-actions user-actions"><button class="button quiet status-action" type="button" data-action="edit-user" data-id="${escapeHtml(user.id)}" aria-label="Editar perfil de ${escapeHtml(user.name)}">${icon("edit")}Editar perfil</button><button class="icon-button" type="button" data-action="reset-password" data-id="${escapeHtml(user.id)}" aria-label="Restablecer contraseña de ${escapeHtml(user.name)}" title="Restablecer contraseña">${icon("key")}</button><button class="button quiet status-action" type="button" data-action="toggle-user" data-id="${escapeHtml(user.id)}">${icon(user.active ? "pause" : "play")}${user.active ? "Suspender" : "Reactivar"}</button><button class="button danger danger-icon status-action" type="button" data-action="delete-user" data-id="${escapeHtml(user.id)}" aria-label="Eliminar cuenta de ${escapeHtml(user.name)}">${icon("close")}Eliminar</button></div>`;
-    return `<tr><td><div class="user-identity"><span class="mini-avatar">${escapeHtml(userInitials(user))}</span><span><strong>${escapeHtml(user.name)}</strong><small>${escapeHtml(user.email)}</small></span></div></td><td><span class="role-badge">${user.role === "admin" ? "Administrador" : "Usuario"}</span></td><td><span class="area-pill" data-area="${escapeHtml(user.area)}">${escapeHtml(area)}</span></td><td><span class="status-badge" data-status="${user.active ? "active" : "inactive"}">${user.active ? "Activa" : "Suspendida"}</span></td><td>${actions}</td></tr>`;
+    return `<tr><td><div class="user-identity"><span class="mini-avatar">${escapeHtml(userInitials(user))}</span><span><strong>${escapeHtml(user.name)}</strong><small>${escapeHtml(user.email)}</small></span></div></td><td><span class="role-badge">${user.role === "admin" ? "Administrador" : user.plan === "lite" ? "Lite" : "Completo"}</span></td><td><span class="area-pill" data-area="${escapeHtml(user.area)}">${escapeHtml(area)}</span></td><td><span class="status-badge" data-status="${user.active ? "active" : "inactive"}">${user.active ? "Activa" : "Suspendida"}</span></td><td>${actions}</td></tr>`;
   }).join("");
-  return `<div class="results-summary" aria-live="polite"><strong>${users.length}</strong> de ${state.users.length} cuenta(s)</div><div class="table-wrap users-table"><table><caption class="sr-only">Cuentas del portal</caption><thead><tr><th scope="col">Persona</th><th scope="col">Rol</th><th scope="col">Enfoque</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody>${rows || '<tr><td colspan="5"><div class="table-empty">No hay cuentas que coincidan con estos filtros.</div></td></tr>'}</tbody></table></div>`;
+  return `<div class="results-summary" aria-live="polite"><strong>${users.length}</strong> de ${state.users.length} cuenta(s)</div><div class="table-wrap users-table"><table><caption class="sr-only">Cuentas del portal</caption><thead><tr><th scope="col">Persona</th><th scope="col">Acceso</th><th scope="col">Enfoque</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody>${rows || '<tr><td colspan="5"><div class="table-empty">No hay cuentas que coincidan con estos filtros.</div></td></tr>'}</tbody></table></div>`;
 }
 
 function adminUsersView() {
   const selected = (value, current) => value === current ? "selected" : "";
-  return `<section aria-labelledby="users-admin-title"><div class="admin-section-head"><div><h2 id="users-admin-title">Cuentas de usuario</h2><p>Crea cuentas, cambia su enfoque o retira su acceso al portal.</p></div><button class="button primary" type="button" data-action="new-user">${icon("plus")}Crear cuenta</button></div>
+  return `<section aria-labelledby="users-admin-title"><div class="admin-section-head"><div><h2 id="users-admin-title">Cuentas de usuario</h2><p>Crea cuentas y administra su plan, enfoque y estado.</p></div><button class="button primary" type="button" data-action="new-user">${icon("plus")}Crear cuenta</button></div>
     <div class="admin-filters"><label class="search admin-user-search">${icon("search")}<span class="sr-only">Buscar por nombre o correo</span><input id="user-search" type="search" placeholder="Buscar por nombre o correo" value="${escapeHtml(state.userFilters.query)}"></label>
       <label class="compact-field"><span>Rol</span><select id="user-role-filter"><option value="">Todos</option><option value="user" ${selected("user", state.userFilters.role)}>Usuarios</option><option value="admin" ${selected("admin", state.userFilters.role)}>Administradores</option></select></label>
       <label class="compact-field"><span>Estado</span><select id="user-status-filter"><option value="">Todos</option><option value="active" ${selected("active", state.userFilters.status)}>Activas</option><option value="inactive" ${selected("inactive", state.userFilters.status)}>Suspendidas</option></select></label>
@@ -464,7 +477,7 @@ function helpEntry({ question, answer }) {
 }
 
 function helpView() {
-  return `<div class="page-intro uni-intro"><h1>Asistente Masi</h1><p>Crea prompts, resuelve dudas y encuentra lo que necesitas en UNHIA.</p></div>
+  return `<div class="page-intro uni-intro"><h1>Asistente Masi</h1><p>${state.user.plan === "lite" ? "En Lite, Masi te guía con plantillas y ayuda sobre UNHIA. El plan Completo incluye respuestas con IA." : "Crea prompts, resuelve dudas y encuentra lo que necesitas en UNHIA."}</p>${state.user.plan === "lite" ? `<button class="button secondary" type="button" data-action="page" data-page="cuentas">Ver plan Completo</button>` : ""}</div>
     <div class="help-grid"><section class="help-panel" aria-label="Chat con Masi">
       <header class="uni-header"><span class="uni-avatar" aria-hidden="true"><span class="uni-antenna"></span><span class="uni-face"><i></i><i></i><b></b></span><span class="uni-book"></span></span><div><h2>Masi</h2><p>${state.uniAI ? "Asistente con IA" : "Modo guiado · Asistente de UNHIA"}</p></div>${state.uniAI ? '<button class="button secondary uni-reset" type="button" data-uni-submit data-action="uni-new-chat">Nueva conversación</button>' : ""}<div class="uni-tools" ${inPromptMode() ? "" : "hidden"}><button class="button secondary" type="button" data-uni-submit data-action="uni-start">Nuevo prompt</button><button class="button secondary" type="button" data-uni-submit data-action="uni-stop">Salir del creador</button></div></header>
       <div id="help-log" class="help-log" role="log" aria-label="Conversación">
@@ -588,25 +601,31 @@ function supportAdminView() {
 }
 
 const requestKinds = {
+  subscription: { label: "Suscripción UNHIA Completo", description: "Accede a todo el banco de prompts y a las respuestas de Masi con IA.", action: "Solicitar suscripción" },
   new: { label: "Cuenta nueva", description: "Pide orientación para crear y configurar tu cuenta de ChatGPT.", action: "Pedir cuenta nueva" },
   renewal: { label: "Renovación", description: "Pide ayuda para renovar la suscripción de tu cuenta de ChatGPT.", action: "Solicitar renovación" },
   personal: { label: "Uso personal", description: "Solicita una cuenta individual de ChatGPT, de uso exclusivo para ti.", action: "Solicitar cuenta personal" },
 };
-const requestStatuses = { pending: "Pendiente", reviewing: "En revisión", closed: "Cerrada" };
+const requestStatuses = { pending: "Pendiente", reviewing: "En revisión", closed: "Cerrada", activated: "Activada" };
+const requestIsOpen = item => item.status === "pending" || item.status === "reviewing";
 
 function requestCards(items, forAdmin) {
   if (!items.length) return `<div class="empty">${forAdmin ? "Todavía no hay solicitudes." : "Todavía no has enviado solicitudes."}</div>`;
   return `<div class="request-list">${items.map(item => `<article class="help-panel request-item"><div class="admin-section-head"><div><h3>${escapeHtml(requestKinds[item.kind]?.label ?? "Solicitud de ChatGPT")} <span class="request-reference">#${escapeHtml(item.id)}</span></h3><p>${forAdmin ? `${escapeHtml(item.userName)} · ${escapeHtml(item.userEmail)} · ` : ""}${escapeHtml(formatDateTime(item.createdAt))}</p></div><span class="status-badge request-status" data-request-status="${escapeHtml(item.status)}">${escapeHtml(requestStatuses[item.status])}</span></div>
     ${item.note ? `<p class="request-text"><strong>Comentario:</strong> ${escapeHtml(item.note)}</p>` : ""}${item.reply ? `<p class="request-text"><strong>Respuesta de UNHIA:</strong> ${escapeHtml(item.reply)}</p>` : ""}
-    ${forAdmin && item.status !== "closed" ? `<button class="button secondary" type="button" data-action="review-request" data-id="${escapeHtml(item.id)}">Atender solicitud<span class="sr-only"> #${escapeHtml(item.id)}</span></button>` : ""}</article>`).join("")}</div>`;
+    ${forAdmin && requestIsOpen(item) ? `<button class="button secondary" type="button" data-action="review-request" data-id="${escapeHtml(item.id)}">Atender solicitud<span class="sr-only"> #${escapeHtml(item.id)}</span></button>` : ""}</article>`).join("")}</div>`;
 }
 
 function requestsView(forAdmin = false) {
   const items = (state.accountRequests ?? []).filter(item => forAdmin || item.userId === state.user.id);
   const unavailable = state.accountRequests === null;
-  return `${forAdmin ? '<div class="admin-section-head"><div><h2>Solicitudes de ChatGPT</h2><p>Revisa las solicitudes y deja una respuesta para el usuario.</p></div></div>' : `<div class="page-intro"><h1>Cuentas de ChatGPT</h1><p>Elige el tipo de solicitud que quieres enviar al equipo de UNHIA.</p></div>
-    <div class="request-options">${Object.entries(requestKinds).map(([kind, { label, description, action }]) => {
-      const open = items.some(item => item.kind === kind && item.status !== "closed");
+  return `${forAdmin ? '<div class="admin-section-head"><div><h2>Solicitudes de suscripción y de ChatGPT</h2><p>Coordina el pago de las suscripciones y activa el plan Completo cuando esté confirmado.</p></div></div>' : `<div class="page-intro"><h1>Planes y cuentas</h1><p>Consulta tu plan de UNHIA y solicita servicios de ChatGPT.</p></div>
+    <section class="help-panel account-plan"><h2>Tu plan UNHIA: ${state.user.plan === "lite" ? "Lite" : "Completo"}</h2>
+      ${state.user.plan === "lite" ? `<p>Tu cuenta gratuita incluye Masi en modo guiado y ${availablePrompts().length} prompts seleccionados. Con el plan Completo puedes usar Masi con IA y todo el banco.</p>
+      <p>Envía la solicitud y coordina el precio y el pago con UNHIA por WhatsApp. El administrador activa el plan en tu misma cuenta cuando confirme el pago.</p>
+      <div class="account-plan-actions"><button class="button primary" type="button" data-action="new-request" data-id="subscription" ${unavailable || items.some(item => item.kind === "subscription" && requestIsOpen(item)) ? "disabled" : ""}>${items.some(item => item.kind === "subscription" && requestIsOpen(item)) ? "Solicitud en curso" : "Solicitar suscripción"}</button>${contactButton()}</div>` : "<p>Tienes acceso a todo el banco de prompts y a Masi con IA, según el cupo de tu cuenta.</p>"}</section>
+    <h2>Cuentas de ChatGPT</h2><div class="request-options">${Object.entries(requestKinds).filter(([kind]) => kind !== "subscription").map(([kind, { label, description, action }]) => {
+      const open = items.some(item => item.kind === kind && requestIsOpen(item));
       return `<article class="help-panel"><h2>${label}</h2><p>${description}</p><button class="button primary" type="button" data-action="new-request" data-id="${kind}" ${open || unavailable ? "disabled" : ""}>${open ? "Solicitud en curso" : action}</button></article>`;
     }).join("")}</div>
     <p class="notice">Aquí registras el pedido para revisión. La solicitud no genera cobros ni cambia tu suscripción automáticamente.</p>`}
@@ -615,7 +634,7 @@ function requestsView(forAdmin = false) {
 
 function requestEditor(kind, item = null) {
   showDialog(item ? `Atender solicitud #${item.id}` : requestKinds[kind].label, `<form class="stack" id="${item ? "review-request-form" : "account-request-form"}" data-id="${escapeHtml(item?.id ?? kind)}">
-    ${item ? `<label class="field">Estado<select name="status"><option value="reviewing">En revisión</option><option value="closed">Cerrada</option></select></label><label class="field">Respuesta al usuario<textarea name="text" rows="4" maxlength="400">${escapeHtml(item.reply)}</textarea></label>` : '<label class="field">Comentario (opcional)<textarea name="text" rows="4" maxlength="400" placeholder="Cuéntanos qué necesitas."></textarea></label>'}
+    ${item ? `<label class="field">Estado<select name="status"><option value="reviewing">En revisión</option><option value="closed">Cerrada</option>${kind === "subscription" && item.userActive ? `<option value="activated">Confirmar pago y activar Completo</option>` : ""}</select></label>${kind === "subscription" ? "<p>Activa el plan solo después de confirmar el pago con el usuario.</p>" : ""}<label class="field">Respuesta al usuario<textarea name="text" rows="4" maxlength="400">${escapeHtml(item.reply)}</textarea></label>` : '<label class="field">Comentario (opcional)<textarea name="text" rows="4" maxlength="400" placeholder="Cuéntanos qué necesitas."></textarea></label>'}
     <p>Evita incluir contraseñas, códigos de acceso o datos de pago.</p><p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Cancelar</button><button class="button primary" type="submit">${item ? "Guardar respuesta" : "Enviar solicitud"}</button></div></form>`);
 }
 
@@ -638,8 +657,8 @@ async function submitAccountRequest(form) {
   } else {
     const list = await getAccountRequests();
     const existing = list.find(item => item.id === id);
-    if (review && (!existing || existing.status === "closed")) throw new Error("Esta solicitud ya está cerrada.");
-    if (!review && list.some(item => item.userId === account.id && item.kind === id && item.status !== "closed")) throw new Error("Ya tienes una solicitud de este tipo sin resolver.");
+    if (review && (!existing || !requestIsOpen(existing))) throw new Error("Esta solicitud ya está cerrada.");
+    if (!review && list.some(item => item.userId === account.id && item.kind === id && requestIsOpen(item))) throw new Error("Ya tienes una solicitud de este tipo sin resolver.");
     const now = new Date().toISOString();
     saved = review ? { ...existing, status: data.get("status"), reply: text, updatedAt: now }
       : { id: String(list.length + 1), userId: account.id, userName: account.name, userEmail: account.email, kind: id, note: text, reply: "", status: "pending", createdAt: now, updatedAt: now };
@@ -647,9 +666,12 @@ async function submitAccountRequest(form) {
   }
   if (state.user !== account) return;
   state.accountRequests = [saved, ...(state.accountRequests ?? []).filter(item => item.id !== saved.id)];
+  if (saved.status === "activated") {
+    state.users = state.users.map(user => user.id === saved.userId ? { ...user, plan: "full" } : user);
+  }
   dialog.close();
   renderApp();
-  notify(review ? "Solicitud actualizada." : "Solicitud enviada.");
+  notify(saved.status === "activated" ? "Plan Completo activado." : review ? "Solicitud actualizada." : "Solicitud enviada.");
 }
 
 function adminView() {
@@ -691,17 +713,17 @@ function renderApp() {
   const isAdmin = state.user.role === "admin";
   const demo = !state.server || state.demoServer;
   const area = personalArea();
-  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", cuentas: "Cuentas de ChatGPT", ayuda: "Asistente Masi", guardados: "Mis guardados", avisos: "Avisos y promociones", admin: "Administración" };
+  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", cuentas: "Planes y cuentas", ayuda: "Asistente Masi", guardados: "Mis guardados", avisos: "Avisos y promociones", admin: "Administración" };
   const initials = state.user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
   const view = state.page === "inicio" ? homeView() : state.page === "admin" ? adminView() : state.page === "prompts" ? promptBankView() : state.page === "cuentas" ? requestsView() : state.page === "ayuda" ? helpView() : state.page === "avisos" ? announcementsView() : libraryView();
   root.innerHTML = `<div class="shell"><aside class="sidebar">${brand()}
-    <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Banco de prompts", "prompts", "sparkle")}${pageButton("Asistente Masi", "ayuda", "robot")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Cuentas de ChatGPT", "cuentas", "key")}${pageButton("Avisos y promociones", "avisos", "bell")}
+    <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Banco de prompts", "prompts", "sparkle")}${pageButton("Asistente Masi", "ayuda", "robot")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Planes y cuentas", "cuentas", "key")}${pageButton("Avisos y promociones", "avisos", "bell")}
     <span class="nav-label">${area ? "Mi área" : "Áreas de trabajo"}</span>${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? `<span class="nav-label">Gestión</span>${pageButton("Administración", "admin", "shield")}` : ""}</nav>
     <details class="portal-mobile-menu"><summary class="button secondary">${icon("menu")} Menú</summary><nav aria-label="Más secciones">${pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Avisos y promociones", "avisos", "bell")}${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? pageButton("Administración", "admin", "shield") : ""}<a class="nav-link" href="./index.html">${icon("globe")} Volver a la portada</a></nav></details>
     <div class="sidebar-bottom"><a class="nav-link portal-home-link" href="./index.html">${icon("globe")}<span>Volver a la portada</span></a><div class="side-note">${icon("sparkle")}<div><strong>IA al alcance de todos</strong><span>Recursos para la comunidad académica.</span></div></div></div></aside>
     <nav class="portal-mobile-nav" aria-label="Navegación rápida">${pageButton("Inicio", "inicio", "home")}${pageButton("Prompts", "prompts", "sparkle")}${pageButton("Masi", "ayuda", "robot")}${pageButton("Cuentas", "cuentas", "key")}</nav><div class="workspace"><header class="topbar"><div class="topbar-title"><span>Mi espacio</span><span aria-hidden="true">/</span><strong>${titles[state.page]}</strong></div><div class="top-actions">${demo ? '<span class="preview-badge">Modo demo</span>' : ""}
         <button type="button" class="icon-button top-search" data-action="search" aria-label="Buscar en la biblioteca" title="Buscar en la biblioteca">${icon("search")}</button>
-        <details class="profile-menu"><summary class="profile-button" aria-label="Menú de cuenta"><span class="avatar">${escapeHtml(initials)}</span><span class="profile-name"><strong>${escapeHtml(state.user.name)}</strong><small>${isAdmin ? "Administrador" : "Usuario"}</small></span>${icon("chevron")}</summary><div class="menu-panel"><button class="button quiet" type="button" data-action="logout">${icon("exit")}${demo ? "Cambiar cuenta" : "Cerrar sesión"}</button></div></details>
+        <details class="profile-menu"><summary class="profile-button" aria-label="Menú de cuenta"><span class="avatar">${escapeHtml(initials)}</span><span class="profile-name"><strong>${escapeHtml(state.user.name)}</strong><small>${isAdmin ? "Administrador" : state.user.plan === "lite" ? "Plan Lite" : "Plan Completo"}</small></span>${icon("chevron")}</summary><div class="menu-panel"><button class="button quiet" type="button" data-action="logout">${icon("exit")}${demo ? "Cambiar cuenta" : "Cerrar sesión"}</button></div></details>
       </div></header><main id="main-content" tabindex="-1" class="main-content">${view}<footer class="portal-footer"><strong>UNHIA</strong><span>Espacio académico</span></footer></main></div></div>`;
   if (state.page === "ayuda" && state.uniAI) {
     syncUniControls();
@@ -746,7 +768,8 @@ function userEditor(user = null) {
   showDialog(edit ? "Editar perfil de cuenta" : "Crear cuenta", `<form id="user-form" class="stack" data-id="${escapeHtml(user?.id ?? "")}">
     <label class="field">Nombre<input name="name" autocomplete="off" maxlength="100" required value="${escapeHtml(user?.name)}"></label>
     <label class="field">Correo<input name="email" type="email" autocomplete="off" maxlength="254" ${edit ? "readonly" : "required"} value="${escapeHtml(user?.email)}">${edit ? "<small>El correo identifica la cuenta y no se modifica desde este panel.</small>" : ""}</label>
-    <label class="field">Enfoque de la cuenta<select name="area" aria-describedby="user-focus-note" required>${edit ? "" : '<option value="" selected disabled>Selecciona un enfoque</option>'}<option value="general" ${edit && !user.area ? "selected" : ""}>General</option>${Object.entries(areas).map(([id, area]) => `<option value="${id}" ${user?.area === id ? "selected" : ""}>${escapeHtml(area.label)}</option>`).join("")}</select><small id="user-focus-note">El enfoque personaliza el menú y la biblioteca. El Banco de prompts completo está disponible para todos.</small></label>
+    <label class="field">Enfoque de la cuenta<select name="area" aria-describedby="user-focus-note" required>${edit ? "" : '<option value="" selected disabled>Selecciona un enfoque</option>'}<option value="general" ${edit && !user.area ? "selected" : ""}>General</option>${Object.entries(areas).map(([id, area]) => `<option value="${id}" ${user?.area === id ? "selected" : ""}>${escapeHtml(area.label)}</option>`).join("")}</select><small id="user-focus-note">El enfoque personaliza el menú y la biblioteca.</small></label>
+    <label class="field">Plan de acceso<select name="plan"><option value="lite" ${user?.plan === "lite" ? "selected" : ""}>Lite · gratuito</option><option value="full" ${user?.plan !== "lite" ? "selected" : ""}>Completo</option></select></label>
     ${edit ? "" : '<label class="field">Contraseña inicial<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><small>Usa al menos 12 caracteres. No se mostrará en el historial.</small></label>'}
     <label class="check-field"><input name="active" type="checkbox" ${user?.active !== false ? "checked" : ""}><span><strong>Cuenta activa</strong><small>Permite iniciar sesión en el portal.</small></span></label>
     <p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Cancelar</button><button type="submit" class="button primary">${edit ? "Guardar cambios" : "Crear cuenta"}</button></div>
@@ -788,15 +811,18 @@ async function loadSession(user) {
   state.promotion = "";
   state.accountRequests = null;
   if (state.server) {
-    const [library, accounts, audit, support, requests, uni] = await Promise.all([
+    const [library, accounts, audit, support, requests, uni, catalog] = await Promise.all([
       api("resources"),
       user.role === "admin" ? api("users") : null,
       user.role === "admin" ? api("activity").catch(() => ({ activity: [] })) : null,
       api("support").catch(() => null),
       getAccountRequests().catch(() => null),
       api("uni").catch(() => null),
+      api("prompts"),
     ]);
     state.resources = library.resources.map(publicResource);
+    state.prompts = catalog.prompts;
+    state.promptCategories = catalog.categories;
     state.users = (accounts?.users ?? []).map(publicAccount);
     state.activity = (audit?.activity ?? []).map(publicActivity);
     state.supportNumber = support?.whatsapp ?? "";
@@ -816,7 +842,7 @@ async function loadSession(user) {
       for (let index = demoAccounts.length - 1; index >= 0; index -= 1) {
         const stored = state.users.find(item => item.id === demoAccounts[index].id);
         if (!stored && demoAccounts[index].role === "user") demoAccounts.splice(index, 1);
-        else if (stored) Object.assign(demoAccounts[index], { name: stored.name, active: stored.active, area: stored.area });
+        else if (stored) Object.assign(demoAccounts[index], { name: stored.name, active: stored.active, area: stored.area, plan: stored.plan });
       }
     }
     writeStorage("sessionStorage", "sesion-demo", user.id);
@@ -918,7 +944,7 @@ async function createUser(form) {
   if (id) {
     const existing = state.users.find(user => user.id === id && user.role === "user");
     if (!existing) throw new Error("No se encontró una cuenta editable.");
-    const changes = { name: fields.name, area: fields.area, active: fields.active };
+    const changes = { name: fields.name, area: fields.area, active: fields.active, plan: fields.plan };
     const saved = state.server ? publicAccount((await api(`users/${encodeURIComponent(id)}`, "PATCH", changes)).user)
       : publicAccount({ ...existing, ...changes });
     state.users = state.users.map(user => user.id === id ? saved : user);
@@ -934,7 +960,7 @@ async function createUser(form) {
     fields.email = fields.email.trim().toLowerCase();
     if (state.users.some(user => user.email === fields.email)) throw new Error("Ya hay una cuenta con ese correo.");
     const created = state.server ? publicAccount((await api("users", "POST", fields)).user)
-      : publicAccount({ id: makeId(), name: fields.name, email: fields.email, role: "user", active: fields.active, area: fields.area });
+      : publicAccount({ id: makeId(), name: fields.name, email: fields.email, role: "user", active: fields.active, area: fields.area, plan: fields.plan });
     state.users = [...state.users, created];
     if (!state.server) {
       demoAccounts.push({ ...created, password: fields.password });
@@ -1053,14 +1079,29 @@ document.addEventListener("click", async event => {
       case "new-request": if (state.user && Object.hasOwn(requestKinds, id)) requestEditor(id); break;
       case "review-request": {
         const item = state.accountRequests?.find(entry => entry.id === id);
-        if (admin && item && item.status !== "closed") requestEditor(item.kind, item);
+        if (admin && item && requestIsOpen(item)) requestEditor(item.kind, item);
         break;
       }
       case "refresh-requests": {
         const viewer = state.user;
         button.disabled = busy = true;
-        const items = await getAccountRequests();
+        const [items, session] = await Promise.all([
+          getAccountRequests(),
+          state.server ? api("session").catch(() => null) : null,
+        ]);
         if (state.user === viewer) {
+          if (session?.user?.plan && session.user.plan !== viewer.plan) {
+            const [catalog, uni] = await Promise.all([api("prompts"), api("uni")]);
+            if (state.user !== viewer) return;
+            state.user = publicAccount(session.user);
+            state.prompts = catalog.prompts;
+            state.promptCategories = catalog.categories;
+            state.uniAI = uni.enabled;
+            state.uniProviders = uni.providers;
+            state.masiBalance = uni.balance;
+            state.uniHistory = [];
+            state.uniMode = "chat";
+          }
           state.accountRequests = items;
           if (state.page === "cuentas" || (state.page === "admin" && state.adminTab === "requests")) {
             renderApp();
@@ -1307,7 +1348,7 @@ document.addEventListener("submit", async event => {
     input.focus();
     return;
   }
-  if (!["login-form", "resource-form", "user-form", "password-form", "support-form", "promotion-form", "account-request-form", "review-request-form", "masi-limit-form"].includes(form.id)) return;
+  if (!["login-form", "register-form", "resource-form", "user-form", "password-form", "support-form", "promotion-form", "account-request-form", "review-request-form", "masi-limit-form"].includes(form.id)) return;
   event.preventDefault();
   const send = form.querySelector('button[type="submit"]');
   if (send.disabled) return;
@@ -1317,6 +1358,12 @@ document.addEventListener("submit", async event => {
     if (form.id === "login-form") {
       const data = new FormData(form);
       await signIn(data.get("email"), data.get("password"));
+    } else if (form.id === "register-form") {
+      const data = Object.fromEntries(new FormData(form));
+      const { user } = await api("register", "POST", data);
+      history.replaceState(null, "", "./portal.html");
+      await loadSession(user);
+      notify("Tu cuenta Lite está lista.");
     } else if (form.id === "masi-limit-form") {
       if (state.user?.role !== "admin") return;
       const viewer = state.user;
@@ -1374,11 +1421,20 @@ async function start() {
       const { user } = await api("session");
       if (user) return await loadSession(user);
     } else {
+      await new Promise(resolve => {
+        const catalog = document.createElement("script");
+        catalog.src = "./prompts.js";
+        catalog.onload = catalog.onerror = resolve;
+        document.head.append(catalog);
+      });
+      state.prompts = window.UNHIA_PROMPTS ?? [];
+      state.promptCategories = window.UNHIA_PROMPT_CATEGORIES ?? {};
       const id = readStorage("sessionStorage", "sesion-demo", demoAccounts[0].id);
       const user = demoAccounts.find(account => account.id === id);
       if (user) return await loadSession(user);
     }
-    loginView();
+    if (state.server && !state.demoServer && new URLSearchParams(location.search).has("registro")) registerView();
+    else loginView();
   } catch (error) {
     loginView(error.message);
   }

@@ -1,7 +1,7 @@
 "use strict";
 
 // Catálogo adaptado del banco de 200 prompts por campo. Los códigos conservan su origen.
-window.UNHIA_PROMPT_CATEGORIES = {
+const categories = {
   "10": "Redacción académica, APA 7 y sustentación",
   "11": "Imágenes, fotografía y retoque",
   "12": "PowerPoint, Gamma y exposiciones",
@@ -24,7 +24,7 @@ window.UNHIA_PROMPT_CATEGORIES = {
   "09": "Análisis de investigación y estadística"
 };
 
-window.UNHIA_PROMPTS = [
+const prompts = [
   ["EDU-001","01","Planificar y organizar","Sesión por competencias","Planificar una clase con propósito, evidencias y tiempos.",["Área, grado y minutos","Tema","Extracto curricular"],"Diseña una sesión de {0} sobre {1} a partir del {2}. Formula propósito, evidencia y tres criterios observables. Distribuye inicio, desarrollo y cierre con minutos, acciones de docente y estudiante, materiales y una verificación breve. Conserva las denominaciones curriculares del extracto y señala cualquier dato pendiente."],
   ["EDU-002","01","Planificar y organizar","Unidad de aprendizaje","Encadenar sesiones en torno a un producto final.",["Número","Grupo","Situación"],"Planifica {0} sesiones para {1} alrededor de {2}. Parte de un producto final y construye una ruta de evidencias parciales. Entrega una tabla con sesión, propósito, actividad central, evidencia y criterio. Indica qué prerrequisito se comprueba antes de iniciar y qué decisión tomar si el grupo aún no lo domina."],
   ["EDU-003","01","Crear materiales","Situación significativa local","Convertir un contexto local en un reto de aprendizaje.",["Hecho o contexto de Huancavelica","Grado y competencia"],"Convierte {0} en una situación para {1}. Redacta un escenario breve, un reto que permita más de una estrategia y un producto concreto. Distingue los datos que te entregué, los números ficticios que propongas para practicar y los datos locales que habría que comprobar."],
@@ -226,3 +226,6 @@ window.UNHIA_PROMPTS = [
   ["MUL-099","20","Evaluar y revisar","Recuperar contexto sin arrastrar errores","Trasladar el contexto de un chat a otro.",["Conversación"],"Crea un resumen transferible de {0}. Incluye objetivo, decisiones verificadas, enlaces aportados, pendientes y siguiente acción. Distingue propuestas de decisiones aprobadas y conserva números exactos. Añade preguntas que el nuevo chat debería resolver antes de dar por confirmada una suposición."],
   ["MUL-100","20","Evaluar y revisar","Prueba de estrés de un prompt","Probar cómo responde un prompt ante entradas difíciles.",["Prompt"],"Examina {0} con cuatro entradas que representen un caso normal, uno incompleto, uno contradictorio y uno de formato difícil. Predice el resultado esperado por caso. Ajusta solo las reglas que fallen y devuelve el prompt final junto con los ejemplos necesarios para volver a probarlo."],
 ].map(([id, category, purpose, title, description, fields, template]) => ({ id, category, purpose, title, description, fields, template }));
+
+if (typeof module !== "undefined") module.exports = { categories, prompts };
+else Object.assign(window, { UNHIA_PROMPT_CATEGORIES: categories, UNHIA_PROMPTS: prompts });
