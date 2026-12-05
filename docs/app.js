@@ -69,6 +69,7 @@ const state = {
   server: false, demoServer: false, user: null, resources: [], users: [], activity: [], favorites: new Set(),
   page: "inicio", area: "", query: "", adminTab: "overview",
   userFilters: { query: "", role: "", status: "", area: "" },
+  promptFilters: { query: "", category: "", purpose: "", page: 1 },
   supportNumber: "", helpMessages: [],
 };
 
@@ -241,15 +242,55 @@ const activityLabels = {
 };
 
 function availablePrompts() {
-  const area = personalArea();
-  return (window.UNHIA_PROMPTS ?? []).filter(prompt => !area || prompt.area === area || prompt.area === "general");
+  return window.UNHIA_PROMPTS ?? [];
+}
+
+function promptCategory(prompt) {
+  return window.UNHIA_PROMPT_CATEGORIES?.[prompt.category] ?? "";
+}
+
+function filteredPrompts() {
+  const { query, category, purpose } = state.promptFilters;
+  const terms = normalize(query.trim()).split(/\s+/).filter(Boolean);
+  return availablePrompts().filter(prompt => {
+    if ((category && prompt.category !== category) || (purpose && prompt.purpose !== purpose)) return false;
+    const text = normalize([prompt.title, prompt.description, promptCategory(prompt), prompt.purpose, prompt.id].join(" "));
+    return terms.every(term => text.includes(term));
+  });
+}
+
+function catalogOptions(items, selected, defaultLabel) {
+  return `<option value="">${defaultLabel}</option>${items.map(([value, label]) => `<option value="${escapeHtml(value)}" ${value === selected ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}`;
+}
+
+function promptResultsMarkup() {
+  const pageSize = 12;
+  const prompts = filteredPrompts();
+  const pages = Math.max(1, Math.ceil(prompts.length / pageSize));
+  const page = Math.min(pages, Math.max(1, state.promptFilters.page));
+  const start = (page - 1) * pageSize;
+  const end = Math.min(start + pageSize, prompts.length);
+  return `<p class="prompt-count" id="prompt-count" role="status" tabindex="-1">${prompts.length ? `${start + 1}–${end} de ${prompts.length} prompts` : "No se encontraron prompts"}</p>
+    ${prompts.length ? `<div class="resource-grid">${prompts.slice(start, end).map(prompt => `<article class="resource-card"><span class="item-chip">${escapeHtml(promptCategory(prompt))}</span><h3>${escapeHtml(prompt.title)}</h3><p>${escapeHtml(prompt.description)}</p><div class="resource-card-bottom"><span>${escapeHtml(prompt.purpose)}</span><button class="button secondary" type="button" data-action="open-prompt" data-id="${escapeHtml(prompt.id)}">Personalizar<span class="sr-only">: ${escapeHtml(prompt.title)}</span></button></div></article>`).join("")}</div>` : '<div class="empty">Prueba con otras palabras o cambia los filtros.</div>'}
+    ${pages > 1 ? `<nav class="prompt-pagination" aria-label="Páginas de prompts"><button type="button" class="button secondary" data-action="prompt-page" data-id="${page - 1}" ${page === 1 ? "disabled" : ""}>Anterior</button><span>Página ${page} de ${pages}</span><button type="button" class="button secondary" data-action="prompt-page" data-id="${page + 1}" ${page === pages ? "disabled" : ""}>Siguiente</button></nav>` : ""}`;
+}
+
+function refreshPromptResults() {
+  const container = root.querySelector("#prompt-results");
+  if (container) container.innerHTML = promptResultsMarkup();
 }
 
 function promptBankView() {
-  const prompts = availablePrompts();
-  const groups = [...visibleAreas().map(([id, area]) => [id, area.label]), ["general", "Herramientas generales"]];
-  return `<div class="page-intro"><h1>Banco de prompts</h1><p>Elige una tarea, completa los campos y copia la instrucción para usarla en tu herramienta de IA.</p></div>
-    ${groups.map(([id, label]) => `<section class="section-block" aria-labelledby="prompts-${id}"><div class="section-head"><h2 id="prompts-${id}">${label}</h2></div><div class="resource-grid">${prompts.filter(prompt => prompt.area === id).map(prompt => `<article class="resource-card"><h3>${escapeHtml(prompt.title)}</h3><p>${escapeHtml(prompt.description)}</p><div class="resource-card-bottom"><button class="button secondary" type="button" data-action="open-prompt" data-id="${escapeHtml(prompt.id)}">Personalizar<span class="sr-only">: ${escapeHtml(prompt.title)}</span></button></div></article>`).join("")}</div></section>`).join("")}`;
+  const { query, category, purpose } = state.promptFilters;
+  const categories = Object.entries(window.UNHIA_PROMPT_CATEGORIES ?? {});
+  const purposes = [...new Set(availablePrompts().map(prompt => prompt.purpose))].sort((a, b) => a.localeCompare(b, "es"));
+  return `<div class="page-intro"><h1>Banco de prompts</h1><p>Explora ${availablePrompts().length} instrucciones por campo o función. Abre una, completa sus datos y cópiala para usarla en tu herramienta de IA.</p></div>
+    <div class="prompt-filter-bar">
+      <label class="field">Buscar prompts<input id="prompt-search" type="search" placeholder="Ej. rúbrica, entrevista o Canva" value="${escapeHtml(query)}"></label>
+      <label class="field">Campo<select id="prompt-category">${catalogOptions(categories, category, "Todos los campos")}</select></label>
+      <label class="field">Función<select id="prompt-purpose">${catalogOptions(purposes.map(value => [value, value]), purpose, "Todas las funciones")}</select></label>
+      <button class="button secondary" type="button" data-action="reset-prompts">Limpiar filtros</button>
+    </div><div id="prompt-results">${promptResultsMarkup()}</div>`;
 }
 
 function formatPrompt(prompt, values) {
@@ -513,6 +554,7 @@ async function loadSession(user) {
   }
   state.user = publicAccount(user);
   state.favorites = new Set(readStorage("localStorage", favoritesKey(), []));
+  state.promptFilters = { query: "", category: "", purpose: "", page: 1 };
   const requestedArea = new URLSearchParams(location.search).get("area");
   const openArea = user.role !== "admin" && Object.hasOwn(areas, requestedArea) ? (personalArea() || requestedArea) : "";
   state.page = user.role === "admin" ? "admin" : openArea ? "biblioteca" : "inicio";
@@ -739,6 +781,19 @@ document.addEventListener("click", async event => {
         if (prompt) openPrompt(prompt);
         break;
       }
+      case "prompt-page": {
+        const next = Number(id);
+        if (!Number.isInteger(next) || next < 1) break;
+        state.promptFilters.page = next;
+        refreshPromptResults();
+        root.querySelector("#prompt-count")?.focus();
+        break;
+      }
+      case "reset-prompts":
+        state.promptFilters = { query: "", category: "", purpose: "", page: 1 };
+        renderApp();
+        root.querySelector("#prompt-search")?.focus();
+        break;
       case "copy-prompt": {
         const preview = dialog.querySelector("#prompt-preview");
         if (preview) await copyTemplate(preview.value, "Prompt copiado.");
@@ -823,6 +878,10 @@ document.addEventListener("input", event => {
   if (form?.id === "prompt-fields" && event.target.name.startsWith("field-")) {
     const prompt = availablePrompts().find(item => item.id === form.dataset.id);
     if (prompt) form.querySelector("#prompt-preview").value = formatPrompt(prompt, prompt.fields.map((_, index) => form.elements.namedItem(`field-${index}`).value));
+  } else if (event.target.id === "prompt-search") {
+    state.promptFilters.query = event.target.value;
+    state.promptFilters.page = 1;
+    refreshPromptResults();
   } else if (event.target.id === "resource-search") {
     state.query = event.target.value;
     document.querySelector("#results").innerHTML = renderResults();
@@ -833,6 +892,13 @@ document.addEventListener("input", event => {
 });
 
 document.addEventListener("change", event => {
+  if (event.target.id === "prompt-category" || event.target.id === "prompt-purpose") {
+    const key = event.target.id === "prompt-category" ? "category" : "purpose";
+    state.promptFilters[key] = event.target.value;
+    state.promptFilters.page = 1;
+    refreshPromptResults();
+    return;
+  }
   const filterMap = { "user-role-filter": "role", "user-status-filter": "status", "user-area-filter": "area" };
   const key = filterMap[event.target.id];
   if (!key) return;

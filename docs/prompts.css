@@ -1,0 +1,22 @@
+.prompt-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .75rem;
+  margin: 0 0 1rem;
+}
+
+.prompt-filter-bar .field { min-width: 0; }
+.prompt-filter-bar .field :is(input, select) { width: 100%; min-width: 0; }
+.prompt-count { margin: 0 0 1rem; color: #4a5e53; }
+#prompt-results .item-chip { align-self: flex-start; max-width: 100%; white-space: normal; }
+#prompt-results .resource-card-bottom { flex-wrap: wrap; gap: .5rem; }
+.prompt-pagination { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .65rem 1rem; margin-top: 1.5rem; }
+
+@media (max-width: 900px) {
+  .prompt-filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .prompt-filter-bar { grid-template-columns: minmax(0, 1fr); }
+}
