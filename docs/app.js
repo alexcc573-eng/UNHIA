@@ -211,7 +211,7 @@ function homeView() {
   return `<section class="portal-welcome" aria-labelledby="hero-title">
     <div><p class="welcome-label">Tu espacio académico</p><h1 id="hero-title">¡Te damos la bienvenida!</h1><p>Aprende, crea e investiga con UNHIA.</p></div>
     <div class="welcome-art" aria-hidden="true"><img src="./logo.svg" alt="" width="112" height="112"></div>
-    <form id="home-search" class="workspace-search" role="search"><label class="sr-only" for="home-query">Buscar en el Banco de prompts</label>${icon("search")}<input id="home-query" name="query" type="search" placeholder="¿Qué necesitas hacer hoy?" maxlength="160"><button type="submit">Buscar</button></form>
+    <form id="home-search" class="workspace-search" role="search"><label class="sr-only" for="home-query">Buscar en el Banco de prompts</label>${icon("search")}<input id="home-query" name="query" type="search" placeholder="Busca un prompt…" maxlength="160"><button type="submit">Buscar</button></form>
   </section><section class="section-block" aria-labelledby="quick-title"><h2 id="quick-title" class="portal-section-title">Accesos rápidos</h2><div class="quick-grid">${links.map(([page, art, label, detail]) => `<button class="quick-card" type="button" data-action="page" data-page="${page}"><span class="shortcut-icon">${icon(art)}</span><strong>${label}</strong><span>${detail}</span></button>`).join("")}</div></section>
   <section class="section-block" aria-labelledby="areas-title"><div class="section-head"><div><h2 id="areas-title">${preferred ? "Mi área de trabajo" : "Áreas de trabajo"}</h2><p>${preferred ? "Recursos seleccionados para el perfil de tu cuenta." : "Elige el área en la que necesitas avanzar hoy."}</p></div></div>
     <div class="area-grid">${visibleAreas().map(([id, area]) => {
@@ -312,7 +312,8 @@ function promptResultsMarkup() {
   const page = Math.min(pages, Math.max(1, state.promptFilters.page));
   const start = (page - 1) * pageSize;
   const end = Math.min(start + pageSize, prompts.length);
-  return `<p class="prompt-count" id="prompt-count" role="status" tabindex="-1">${prompts.length ? `${start + 1}–${end} de ${prompts.length} prompts` : "No se encontraron prompts"}</p>
+  const count = prompts.length === 1 ? "1 prompt encontrado" : prompts.length ? `${start + 1}–${end} de ${prompts.length} prompts` : "No se encontraron prompts";
+  return `<p class="prompt-count" id="prompt-count" role="status" tabindex="-1">${count}</p>
     ${prompts.length ? `<div class="resource-grid">${prompts.slice(start, end).map(promptCard).join("")}</div>` : '<div class="empty">Prueba con otras palabras o cambia los filtros.</div>'}
     ${pages > 1 ? `<nav class="prompt-pagination" aria-label="Páginas de prompts"><button type="button" class="button secondary" data-action="prompt-page" data-id="${page - 1}" ${page === 1 ? "disabled" : ""}>Anterior</button><span>Página ${page} de ${pages}</span><button type="button" class="button secondary" data-action="prompt-page" data-id="${page + 1}" ${page === pages ? "disabled" : ""}>Siguiente</button></nav>` : ""}`;
 }
@@ -338,7 +339,7 @@ function promptBankView() {
   const categories = Object.entries(window.UNHIA_PROMPT_CATEGORIES ?? {});
   const purposes = [...new Set(availablePrompts().map(prompt => prompt.purpose))].sort((a, b) => a.localeCompare(b, "es"));
   const featured = ["MUL-011", "EDU-021", "MUL-005"].map(id => availablePrompts().find(prompt => prompt.id === id)).filter(Boolean);
-  return `<div class="page-intro"><h1>Explora los prompts</h1><p>Elige una categoría o busca una instrucción para personalizarla y usarla con IA.</p></div>
+  return `<div class="page-intro prompt-intro"><h1>Explora los prompts</h1><p>Elige una categoría o busca una instrucción para personalizarla y usarla con IA.</p></div>
     <div class="prompt-tools"><label class="workspace-search prompt-search">${icon("search")}<span class="sr-only">Buscar prompts</span><input id="prompt-search" type="search" placeholder="Buscar entre ${availablePrompts().length} prompts…" value="${escapeHtml(query)}"></label>
     <details class="prompt-more" ${category || purpose ? "open" : ""}><summary class="button secondary">${icon("filter")} Filtros</summary>
     <div class="prompt-filter-bar">
@@ -460,10 +461,10 @@ function helpEntry({ question, answer }) {
 function helpView() {
   return `<div class="page-intro uni-intro"><h1>Asistente Uni</h1><p>Crea prompts, resuelve dudas y encuentra lo que necesitas en UNHIA.</p></div>
     <div class="help-grid"><section class="help-panel" aria-label="Chat con Uni">
-      <header class="uni-header"><span class="uni-avatar" aria-hidden="true"><span class="uni-antenna"></span><span class="uni-face"><i></i><i></i><b></b></span><span class="uni-book"></span></span><div><h2>Uni</h2><p>Asistente de UNHIA</p></div><div class="uni-tools"><button class="button secondary" type="button" data-action="uni-start">${state.uniDraft ? "Nuevo prompt" : "Crear un prompt"}</button><button class="button secondary" type="button" data-action="uni-stop" ${state.uniDraft ? "" : "hidden"}>Salir del creador de prompts</button></div></header>
+      <header class="uni-header"><span class="uni-avatar" aria-hidden="true"><span class="uni-antenna"></span><span class="uni-face"><i></i><i></i><b></b></span><span class="uni-book"></span></span><div><h2>Uni</h2><p>Asistente de UNHIA</p></div><div class="uni-tools" ${state.uniDraft ? "" : "hidden"}><button class="button secondary" type="button" data-action="uni-start">Nuevo prompt</button><button class="button secondary" type="button" data-action="uni-stop">Salir del creador</button></div></header>
       <div id="help-log" class="help-log" role="log" aria-label="Conversación">
         <div class="help-message"><strong>Uni</strong><p>¡Hola! Cuéntame, ¿qué vamos a crear hoy?</p></div>${state.helpMessages.map(helpEntry).join("")}</div>
-      <div class="uni-starters" data-uni-starters ${state.helpMessages.length ? "hidden" : ""} role="group" aria-label="Ideas para empezar">${uniStarters.map(([label, art], index) => `<button class="uni-starter" type="button" data-action="uni-suggestion" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div>
+      <div class="uni-starters" data-uni-starters ${state.uniDraft?.goal || state.uniDraft?.hint ? "hidden" : ""} role="group" aria-label="Ideas para empezar">${uniStarters.map(([label, art], index) => `<button class="uni-starter" type="button" data-action="uni-suggestion" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div>
       <form id="help-form" class="help-form"><label class="field">Tu mensaje<textarea name="question" rows="2" maxlength="1500" placeholder="Cuéntale a Uni qué necesitas…" required></textarea></label><button class="button primary" type="submit">Enviar</button></form>
     </section><aside class="uni-side"><section class="help-panel help-contact"><h2>Cuentas y novedades</h2><div class="uni-faq">${uniInfo.map(([label, art], index) => `<button type="button" class="uni-starter" data-action="uni-info" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div></section><section class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</section></aside></div>`;
 }
@@ -494,15 +495,13 @@ function askHelp(value) {
   const creative = window.UNHIA_UNI.generate(question, state.uniDraft, support.topic);
   if (creative) {
     state.uniDraft = creative.draft;
-    const start = root.querySelector('[data-action="uni-start"]');
-    const stop = root.querySelector('[data-action="uni-stop"]');
-    if (start) start.textContent = state.uniDraft ? "Nuevo prompt" : "Crear un prompt";
-    if (stop) stop.hidden = !state.uniDraft;
+    const tools = root.querySelector(".uni-tools");
+    if (tools) tools.hidden = !state.uniDraft;
+    const starters = root.querySelector("[data-uni-starters]");
+    if (starters) starters.hidden = Boolean(state.uniDraft?.goal || state.uniDraft?.hint);
   }
   const entry = { question, answer: creative?.answer ?? support };
   state.helpMessages.push(entry);
-  const starters = root.querySelector("[data-uni-starters]");
-  if (starters) starters.hidden = true;
   if (state.helpMessages.length > 12) {
     state.helpMessages.shift();
     log.querySelector(".help-turn")?.remove();

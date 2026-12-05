@@ -81,6 +81,8 @@
 
 .help-grid > [aria-label="Chat con Uni"] { background: #f4f8f3; border-color: #d2e1d4; }
 .uni-header .uni-avatar { background: #dceee2; }
+.uni-tools[hidden] { display: none; }
+.help-form .field textarea { min-height: 3.5rem; }
 .help-log { min-height: auto; }
 .help-log:has(.help-turn) { min-height: 8.5rem; }
 .uni-starters, .uni-faq { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
@@ -107,10 +109,14 @@
   .shell .main-content { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom)); }
   .shell .topbar { position: relative; min-height: 3.4rem; }
   .shell .topbar-title > span { display: none; }
+  .shell .top-search { display: none; }
+  .shell .topbar-title { max-width: 58vw; }
   .prompt-group-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
   .portal-welcome { border-radius: 1.15rem; }
+  .uni-intro { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .prompt-intro { margin-bottom: .8rem; padding-bottom: .7rem; gap: .45rem; }
   .quick-grid, .uni-starters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quick-grid { gap: .55rem; }
   .uni-tools { margin-inline-start: 0; }
