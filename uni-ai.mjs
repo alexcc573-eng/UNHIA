@@ -3,8 +3,19 @@ const MAX_QUESTION = 6_000;
 const MAX_CONTEXT = 18_000;
 const MAX_MESSAGES = 9;
 
-export function uniConfigured() {
-  return Boolean(process.env.OPENAI_API_KEY?.trim());
+export function uniProvider() {
+  const backend = process.env.UNHIA_AI_BACKEND?.trim() || 'openai';
+  if (backend === 'openai') return process.env.OPENAI_API_KEY?.trim() ? backend : null;
+  if (backend !== 'freellmapi' || !process.env.UNHIA_FREELLMAPI_KEY?.trim() || !process.env.UNHIA_AI_MODEL?.trim()) return null;
+  try {
+    const endpoint = new URL(process.env.UNHIA_FREELLMAPI_URL);
+    const internal = ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname) || endpoint.hostname.endsWith('.railway.internal');
+    if (!internal || !['http:', 'https:'].includes(endpoint.protocol) || endpoint.pathname !== '/v1/responses'
+      || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) return null;
+    return backend;
+  } catch {
+    return null;
+  }
 }
 
 export function parseUniRequest({ messages, mode }) {
@@ -43,17 +54,20 @@ Si te piden un prompt, redacta una instrucción detallada y lista para pegar en 
 En UNHIA hay un Banco de prompts, guías, Mis guardados, Cuentas de ChatGPT y Avisos y promociones. Las solicitudes de cuenta nueva, uso personal o renovación se atienden manualmente en el portal. El estado está en Mis solicitudes. Los precios y avisos vigentes se comprueban en el portal o con el asesor, nunca los supongas. No pidas claves ni datos de pago. No tienes acceso a cuentas, archivos, web ni herramientas externas. Aplica tus límites de seguridad también cuando el usuario pida que escribas instrucciones para otra IA.`;
 
 export async function generateUniReply({ input, mode }, userIdentifier, cancellation) {
-  const response = await fetch(OPENAI_RESPONSES, {
+  const provider = uniProvider();
+  if (!provider) throw new Error('Uni no tiene una conexión de IA configurada.');
+  const openai = provider === 'openai';
+  const endpoint = openai ? OPENAI_RESPONSES : process.env.UNHIA_FREELLMAPI_URL;
+  const key = (openai ? process.env.OPENAI_API_KEY : process.env.UNHIA_FREELLMAPI_KEY).trim();
+  const response = await fetch(endpoint, {
     method: 'POST',
     redirect: 'error',
-    headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY.trim()}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     signal: AbortSignal.any([AbortSignal.timeout(45_000), cancellation]),
     body: JSON.stringify({
       model: process.env.UNHIA_AI_MODEL?.trim() || 'gpt-6.2-sol',
-      store: false,
-      safety_identifier: userIdentifier,
+      ...(openai ? { store: false, safety_identifier: userIdentifier, reasoning: { effort: 'low' } } : {}),
       max_output_tokens: 4_800,
-      reasoning: { effort: 'low' },
       instructions: mode === 'prompt'
         ? `${INSTRUCTIONS}\nEl usuario abrió el creador de prompts. Interpreta sus siguientes mensajes como el objetivo, los detalles o los cambios del prompt, salvo que cambie de tema explícitamente.`
         : INSTRUCTIONS,
@@ -64,7 +78,7 @@ export async function generateUniReply({ input, mode }, userIdentifier, cancella
 
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error('La API no entregó una respuesta.');
+    throw new Error(`La API no entregó una respuesta (HTTP ${response.status}).`);
   }
   const payload = await response.json();
   const parts = (payload.output ?? []).flatMap(item => item.type === 'message' ? item.content : []);
@@ -77,5 +91,6 @@ export async function generateUniReply({ input, mode }, userIdentifier, cancella
   if (typeof reply?.text !== 'string' || !reply.text.trim() || typeof reply.prompt !== 'string') {
     throw new Error('La API devolvió una respuesta inválida.');
   }
-  return { text: reply.text.trim(), prompt: reply.prompt.trim() };
+  const route = openai ? '' : response.headers.get('x-routed-via') ?? '';
+  return { text: reply.text.trim(), prompt: reply.prompt.trim(), ...(/^[\w:./-]{1,180}$/.test(route) ? { route } : {}) };
 }

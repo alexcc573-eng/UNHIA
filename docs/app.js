@@ -81,7 +81,7 @@ const state = {
   userFilters: { query: "", role: "", status: "", area: "" },
   promptFilters: { query: "", group: "", category: "", purpose: "", page: 1 },
   supportNumber: "", promotion: "", helpMessages: [], uniDraft: null,
-  uniAI: false, uniMode: "chat", uniHistory: [], uniPending: null,
+  uniAI: false, uniProvider: null, uniMode: "chat", uniHistory: [], uniPending: null,
   accountRequests: null,
 };
 
@@ -469,7 +469,7 @@ function helpView() {
         <div class="help-message"><strong>Uni</strong><p>${state.uniAI ? "¡Hola! Hazme una pregunta o cuéntame qué prompt quieres construir." : "¡Hola! Cuéntame, ¿qué vamos a crear hoy?"}</p></div>${state.helpMessages.map(helpEntry).join("")}${state.uniPending ? helpEntry(state.uniPending) : ""}</div>
       <div class="uni-starters" data-uni-starters ${hideUniStarters() ? "hidden" : ""} role="group" aria-label="Ideas para empezar">${uniStarters.map(([label, art], index) => `<button class="uni-starter" type="button" data-uni-submit data-action="uni-suggestion" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div>
       <form id="help-form" class="help-form"><label class="field">Tu mensaje<textarea name="question" rows="2" maxlength="6000" placeholder="Cuéntale a Uni qué necesitas…" required></textarea></label><button class="button primary" type="submit" data-uni-submit ${state.uniPending ? "disabled" : ""}>Enviar</button></form>
-      ${state.uniAI ? '<p class="uni-data-note">Para responder, Uni envía tus mensajes a OpenAI. Evita incluir contraseñas o datos personales sensibles.</p>' : ""}
+      ${state.uniAI ? `<p class="uni-data-note">Para responder, Uni envía tus mensajes ${state.uniProvider === "openai" ? "a OpenAI" : "al proveedor del modelo"}. Evita incluir contraseñas o datos personales sensibles.</p>` : ""}
     </section><aside class="uni-side"><section class="help-panel help-contact"><h2>Cuentas y novedades</h2><div class="uni-faq">${uniInfo.map(([label, art], index) => `<button type="button" class="uni-starter" data-uni-submit data-action="uni-info" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div></section><section class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</section></aside></div>`;
 }
 
@@ -740,6 +740,7 @@ async function loadSession(user) {
   state.helpMessages = [];
   state.uniDraft = null;
   state.uniAI = false;
+  state.uniProvider = null;
   state.uniMode = "chat";
   state.uniHistory = [];
   state.uniPending = null;
@@ -762,6 +763,7 @@ async function loadSession(user) {
     state.promotion = support?.promotion ?? "";
     state.accountRequests = requests;
     state.uniAI = uni?.enabled === true;
+    state.uniProvider = uni?.provider ?? null;
   } else {
     state.accountRequests = await getAccountRequests();
     state.supportNumber = readStorage("sessionStorage", "soporte-demo", "");

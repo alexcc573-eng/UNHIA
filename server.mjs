@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 import defaultResourcesImport from './docs/library.js';
-import { generateUniReply, parseUniRequest, uniConfigured } from './uni-ai.mjs';
+import { generateUniReply, parseUniRequest, uniProvider } from './uni-ai.mjs';
 
 const APP_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DOCS_DIR = path.join(APP_ROOT, 'docs');
@@ -909,13 +909,13 @@ function reserveUniTurn(userId) {
 
 async function handleUni(request, response) {
   const user = requireUser(request);
-  const enabled = !DEMO_MODE && uniConfigured();
+  const provider = DEMO_MODE ? null : uniProvider();
   if (request.method === 'GET') {
-    sendJson(response, 200, { enabled });
+    sendJson(response, 200, { enabled: Boolean(provider), provider });
     return;
   }
   if (request.method !== 'POST') methodNotAllowed(['GET', 'POST']);
-  if (!enabled) throw new HttpError(503, 'Uni todavía está en modo guiado.');
+  if (!provider) throw new HttpError(503, 'Uni todavía está en modo guiado.');
   const input = parseUniRequest(await readJsonBody(request));
   if (!input) throw new HttpError(400, 'El mensaje o el historial es demasiado largo o tiene un formato inválido.');
   const userId = String(user.id);
