@@ -174,19 +174,27 @@ function resourceCard(resource) {
   </article>`;
 }
 
+function personalArea() {
+  return state.user?.role === "user" && Object.hasOwn(areas, state.user.area) ? state.user.area : "";
+}
+
+function visibleAreas() {
+  const area = personalArea();
+  return area ? [[area, areas[area]]] : Object.entries(areas);
+}
+
 function homeView() {
-  const featured = Object.keys(areas).map(area => state.resources.find(resource => resource.area === area)).filter(Boolean);
-  const preferred = areas[state.user?.area];
+  const featured = visibleAreas().flatMap(([area]) => state.resources.filter(resource => resource.area === area).slice(0, personalArea() ? 3 : 1));
+  const preferred = areas[personalArea()];
   return `<section class="hero" aria-labelledby="hero-title">
     <div class="hero-content"><span class="hero-label"><span></span> BIBLIOTECA ACADÉMICA</span>
       <h1 id="hero-title">Enseña, estudia<br> e investiga.</h1>
       <p>Guías prácticas y plantillas para preparar clases, desarrollar trabajos y avanzar en tu investigación.</p>
-      <button class="button hero-button" type="button" data-action="page" data-page="biblioteca">Explorar recursos</button>
+      <button class="button hero-button" type="button" data-action="page" data-page="prompts">Abrir banco de prompts</button>
     </div><div class="hero-media"><img src="./hero.png" alt=""></div>
   </section>
-  ${preferred ? `<aside class="guide-note personal-area-note">${icon(preferred.icon)}<div><h3>Tu área sugerida: ${escapeHtml(preferred.label)}</h3><p>Abre los recursos preparados para el trabajo que realizas con mayor frecuencia.</p></div><button class="button secondary" type="button" data-action="page" data-page="biblioteca" data-area="${escapeHtml(state.user.area)}">Ver mi área</button></aside>` : ""}
-  <section class="section-block" aria-labelledby="areas-title"><div class="section-head"><div><h2 id="areas-title">Áreas de trabajo</h2><p>Elige el área en la que necesitas avanzar hoy.</p></div></div>
-    <div class="area-grid">${Object.entries(areas).map(([id, area]) => {
+  <section class="section-block" aria-labelledby="areas-title"><div class="section-head"><div><h2 id="areas-title">${preferred ? "Mi área de trabajo" : "Áreas de trabajo"}</h2><p>${preferred ? "Recursos seleccionados para el perfil de tu cuenta." : "Elige el área en la que necesitas avanzar hoy."}</p></div></div>
+    <div class="area-grid">${visibleAreas().map(([id, area]) => {
       const count = state.resources.filter(resource => resource.area === id).length;
       return `<button class="area-card" data-area="${id}" data-action="page" data-page="biblioteca" type="button"><span class="area-card-top"><span class="area-icon">${icon(area.icon)}</span><span class="area-count">${count} ${count === 1 ? "recurso" : "recursos"}</span></span><span class="area-card-name">${area.label}</span><span class="area-card-description">${area.description}</span></button>`;
     }).join("")}</div>
@@ -202,7 +210,8 @@ function normalize(value) {
 
 function filteredResources() {
   const query = normalize(state.query.trim());
-  return state.resources.filter(resource => (!state.area || resource.area === state.area)
+  const area = personalArea() || state.area;
+  return state.resources.filter(resource => (!area || resource.area === area)
     && (state.page !== "guardados" || state.favorites.has(resource.id))
     && normalize(`${resource.title} ${resource.description} ${resource.type} ${areas[resource.area].label}`).includes(query));
 }
@@ -217,7 +226,7 @@ function renderResults() {
 function libraryView() {
   const saved = state.page === "guardados";
   return `<div class="page-intro"><h1>${saved ? "Mis guardados" : "Biblioteca de recursos"}</h1><p>${saved ? "Vuelve a las guías que guardaste en este navegador." : "Encuentra una guía o plantilla para tu próxima actividad académica."}</p></div>
-    <div class="toolbar"><div class="filters" role="group" aria-label="Filtrar por área">${saved ? "" : [["", "Todas"], ...Object.entries(areas).map(([id, area]) => [id, area.label])].map(([id, label]) => `<button type="button" class="filter-button" data-action="filter" data-area="${id}" aria-pressed="${id === state.area}">${label}</button>`).join("")}</div>
+    <div class="toolbar"><div class="filters" role="group" aria-label="Filtrar por área">${saved || personalArea() ? "" : [["", "Todas"], ...Object.entries(areas).map(([id, area]) => [id, area.label])].map(([id, label]) => `<button type="button" class="filter-button" data-action="filter" data-area="${id}" aria-pressed="${id === state.area}">${label}</button>`).join("")}</div>
       <label class="search">${icon("search")}<span class="sr-only">Buscar recursos</span><input id="resource-search" type="search" placeholder="Buscar recursos" value="${escapeHtml(state.query)}"></label>
     </div><div id="results" aria-live="polite">${renderResults()}</div>`;
 }
@@ -227,6 +236,30 @@ const activityLabels = {
   "user.password": "Contraseña restablecida", "user.deleted": "Cuenta eliminada",
   "resource.created": "Recurso creado", "resource.updated": "Recurso actualizado", "resource.deleted": "Recurso eliminado",
 };
+
+function availablePrompts() {
+  const area = personalArea();
+  return (window.UNHIA_PROMPTS ?? []).filter(prompt => !area || prompt.area === area || prompt.area === "general");
+}
+
+function promptBankView() {
+  const prompts = availablePrompts();
+  const groups = [...visibleAreas().map(([id, area]) => [id, area.label]), ["general", "Herramientas generales"]];
+  return `<div class="page-intro"><h1>Banco de prompts</h1><p>Elige una tarea, completa los campos y copia la instrucción para usarla en tu herramienta de IA.</p></div>
+    ${groups.map(([id, label]) => `<section class="section-block" aria-labelledby="prompts-${id}"><div class="section-head"><h2 id="prompts-${id}">${label}</h2></div><div class="resource-grid">${prompts.filter(prompt => prompt.area === id).map(prompt => `<article class="resource-card"><h3>${escapeHtml(prompt.title)}</h3><p>${escapeHtml(prompt.description)}</p><div class="resource-card-bottom"><button class="button secondary" type="button" data-action="open-prompt" data-id="${escapeHtml(prompt.id)}">Personalizar<span class="sr-only">: ${escapeHtml(prompt.title)}</span></button></div></article>`).join("")}</div></section>`).join("")}`;
+}
+
+function formatPrompt(prompt, values) {
+  return prompt.template.replace(/\{(\d+)\}/g, (_, index) => values[index]?.trim() || `[${prompt.fields[index]}]`);
+}
+
+function openPrompt(prompt) {
+  showDialog(prompt.title, `<p>${escapeHtml(prompt.description)}</p><form class="stack" id="prompt-fields" data-id="${escapeHtml(prompt.id)}">
+    ${prompt.fields.map((label, index) => `<label class="field">${escapeHtml(label)}<textarea name="field-${index}" rows="2" maxlength="2000"></textarea></label>`).join("")}
+    <label class="field">Prompt listo para copiar<textarea id="prompt-preview" rows="6" readonly>${escapeHtml(formatPrompt(prompt, []))}</textarea></label>
+    <div class="dialog-actions"><button class="button primary" type="button" data-action="copy-prompt">${icon("copy")} Copiar prompt</button></div>
+  </form>`);
+}
 
 function formatDateTime(value) {
   const date = new Date(value);
@@ -326,12 +359,13 @@ function renderApp() {
   if (!state.user) return loginView();
   const isAdmin = state.user.role === "admin";
   const demo = !state.server || state.demoServer;
-  const titles = { inicio: "Inicio", biblioteca: "Biblioteca", guardados: "Mis guardados", admin: "Administración" };
+  const area = personalArea();
+  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", guardados: "Mis guardados", admin: "Administración" };
   const initials = state.user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-  const view = state.page === "inicio" ? homeView() : state.page === "admin" ? adminView() : libraryView();
+  const view = state.page === "inicio" ? homeView() : state.page === "admin" ? adminView() : state.page === "prompts" ? promptBankView() : libraryView();
   root.innerHTML = `<div class="shell"><aside class="sidebar">${brand()}
-    <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}
-    <span class="nav-label">Áreas de trabajo</span>${Object.entries(areas).map(([id, area]) => pageButton(area.label, "biblioteca", area.icon, id)).join("")}${isAdmin ? `<span class="nav-label">Gestión</span>${pageButton("Administración", "admin", "shield")}` : ""}</nav>
+    <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Banco de prompts", "prompts", "sparkle")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}
+    <span class="nav-label">${area ? "Mi área" : "Áreas de trabajo"}</span>${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? `<span class="nav-label">Gestión</span>${pageButton("Administración", "admin", "shield")}` : ""}</nav>
     <div class="sidebar-bottom"><a class="nav-link portal-home-link" href="./index.html">${icon("globe")}<span>Volver a la portada</span></a><div class="side-note">${icon("sparkle")}<div><strong>IA al alcance de todos</strong><span>Recursos para la comunidad académica.</span></div></div></div></aside>
     <div class="workspace"><header class="topbar"><div class="topbar-title"><span>Mi espacio</span><span aria-hidden="true">/</span><strong>${titles[state.page]}</strong></div><div class="top-actions">${demo ? '<span class="preview-badge">Modo demo</span>' : ""}
         <button type="button" class="icon-button top-search" data-action="search" aria-label="Buscar en la biblioteca" title="Buscar en la biblioteca">${icon("search")}</button>
@@ -429,7 +463,7 @@ async function loadSession(user) {
   state.user = publicAccount(user);
   state.favorites = new Set(readStorage("localStorage", favoritesKey(), []));
   const requestedArea = new URLSearchParams(location.search).get("area");
-  const openArea = user.role !== "admin" && areas[requestedArea] ? requestedArea : "";
+  const openArea = user.role !== "admin" && Object.hasOwn(areas, requestedArea) ? (personalArea() || requestedArea) : "";
   state.page = user.role === "admin" ? "admin" : openArea ? "biblioteca" : "inicio";
   state.area = openArea;
   state.query = "";
@@ -449,7 +483,7 @@ async function signIn(email, password) {
 function navigate(page, area = "") {
   if (page === "admin" && state.user?.role !== "admin") return;
   state.page = page;
-  state.area = area;
+  state.area = page === "biblioteca" ? (personalArea() || area) : "";
   state.query = "";
   renderApp();
   window.scrollTo(0, 0);
@@ -601,7 +635,7 @@ async function removeItem(kind, id) {
   notify(resource ? "Recurso eliminado." : "Usuario eliminado.");
 }
 
-async function copyTemplate(template) {
+async function copyTemplate(template, message = "Plantilla copiada.") {
   try { await navigator.clipboard.writeText(template); }
   catch {
     const temporary = document.createElement("textarea");
@@ -613,7 +647,7 @@ async function copyTemplate(template) {
     temporary.remove();
     if (!copied) throw new Error("Tu navegador no permitió copiar. Selecciona el texto o descarga la plantilla.");
   }
-  notify("Plantilla copiada.");
+  notify(message);
 }
 
 function downloadTemplate(resource) {
@@ -644,6 +678,16 @@ document.addEventListener("click", async event => {
         root.querySelector('[data-action="filter"][aria-pressed="true"]').focus();
         break;
       case "guide": if (resource) guideView(resource); break;
+      case "open-prompt": {
+        const prompt = availablePrompts().find(item => item.id === id);
+        if (prompt) openPrompt(prompt);
+        break;
+      }
+      case "copy-prompt": {
+        const preview = dialog.querySelector("#prompt-preview");
+        if (preview) await copyTemplate(preview.value, "Prompt copiado.");
+        break;
+      }
       case "favorite":
         if (!resource) break;
         if (state.favorites.has(id)) state.favorites.delete(id); else state.favorites.add(id);
@@ -719,7 +763,11 @@ document.addEventListener("click", async event => {
 });
 
 document.addEventListener("input", event => {
-  if (event.target.id === "resource-search") {
+  const form = event.target.form;
+  if (form?.id === "prompt-fields" && event.target.name.startsWith("field-")) {
+    const prompt = availablePrompts().find(item => item.id === form.dataset.id);
+    if (prompt) form.querySelector("#prompt-preview").value = formatPrompt(prompt, prompt.fields.map((_, index) => form.elements.namedItem(`field-${index}`).value));
+  } else if (event.target.id === "resource-search") {
     state.query = event.target.value;
     document.querySelector("#results").innerHTML = renderResults();
   } else if (event.target.id === "user-search") {
