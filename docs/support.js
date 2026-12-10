@@ -128,6 +128,14 @@
 
   function reply(question, area, previousTopic) {
     const key = question.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+    const extras = /\b(canva|cap\s?cut|extras para estudiar)\b/.test(key);
+    if (extras || /\b(netflix|youtube|disney|amazon|prime video|crunchyroll|entretenimiento)\b/.test(key)) {
+      return {
+        topic: "services",
+        page: extras ? "extras" : "entretenimiento",
+        text: `En ${extras ? "Extras para estudiar" : "Entretenimiento"}, elige el servicio y pulsa Solicitar servicio. El equipo de UNHIA confirmará el precio y la disponibilidad. Puedes escribirle desde la conversación de tu solicitud.`,
+      };
+    }
     const example = /\b(ejemplos?|como (seria|quedaria))\b/.test(key);
     const shortQuestion = key.replace(/[¿?¡!.,]/g, "").trim();
     const continuation = /^(?:y |ahora )?(?:(?:me (?:puedes|podrias) (?:dar|mostrar|poner) |me (?:das|darias) |dame |muestrame |ponme |quiero )?(?:un )?ejemplo|como (?:seria|quedaria)|explicame (?:mejor|mas)|paso a paso)(?: por favor)?$/.test(shortQuestion);

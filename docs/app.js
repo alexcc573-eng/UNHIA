@@ -83,7 +83,7 @@ const state = {
   supportNumber: "", promotion: "", helpMessages: [], uniDraft: null,
   uniAI: false, uniProviders: [], uniMode: "chat", uniHistory: [], uniPending: null,
   masiBalance: null, masiAdmin: null,
-  accountRequests: null, prompts: [], promptCategories: {},
+  accountRequests: null, prompts: [], promptCategories: {}, masiOpen: false,
 };
 
 function icon(name) {
@@ -169,7 +169,7 @@ function loginView(error = "") {
       </div>
     </section>
     <aside class="login-art"><div><p class="hero-label">UNHIA</p><h2>Enseña, estudia e investiga con mejores recursos.</h2><p>Guías y plantillas para cada etapa de tu trabajo académico.</p></div><img src="./hero.png" alt=""></aside>
-  </main>`;
+  </main>${window.UNHIA_MASI.guest}`;
 }
 
 function registerView() {
@@ -221,6 +221,8 @@ function homeView() {
     ["biblioteca", "library", "Biblioteca", "Guías para tus actividades"],
     ["guardados", "bookmark", "Mis guardados", "Tus recursos favoritos"],
     ["cuentas", "key", "Planes y cuentas", "Suscripción y cuentas de ChatGPT"],
+    ["entretenimiento", "board", "Entretenimiento", "Series, videos y anime"],
+    ["extras", "cap", "Extras para estudiar", "Canva y CapCut"],
     ["avisos", "bell", "Avisos y promociones", "Novedades de UNHIA"],
   ];
   return `<section class="portal-welcome" aria-labelledby="hero-title">
@@ -471,21 +473,38 @@ function contactButton() {
 function helpEntry({ question, answer }) {
   const input = `<div class="help-message help-question"><strong>Tú</strong><p>${escapeHtml(question)}</p></div>`;
   if (!answer) return `<div class="help-turn" data-uni-pending>${input}<div class="help-message" role="status">Masi está preparando su respuesta…</div></div>`;
-  const action = { prompts: "Abrir Banco de prompts", biblioteca: "Ver guías", cuentas: "Abrir Cuentas de ChatGPT", guardados: "Ver Mis guardados", inicio: "Ir al inicio", avisos: "Ver avisos y promociones" }[answer.page];
+  const action = { prompts: "Abrir Banco de prompts", biblioteca: "Ver guías", cuentas: "Abrir Cuentas de ChatGPT", guardados: "Ver Mis guardados", inicio: "Ir al inicio", avisos: "Ver avisos y promociones", entretenimiento: "Ver Entretenimiento", extras: "Ver Extras para estudiar" }[answer.page];
   return `<div class="help-turn">${input}
     <div class="help-message${answer.prompt || answer.generated ? " uni-answer" : ""}"><strong>Masi</strong><p>${escapeHtml(answer.text)}</p>${answer.prompt ? `<section class="uni-prompt" aria-label="Prompt generado"><div class="uni-prompt-head"><strong>Prompt listo para usar</strong><button class="button secondary" type="button" data-action="uni-copy">Copiar prompt</button></div><pre tabindex="0" aria-label="Texto del prompt">${escapeHtml(answer.prompt)}</pre></section>` : ""}${action ? `<button class="button secondary" type="button" data-action="page" data-page="${escapeHtml(answer.page)}">${action}</button>` : ""}${answer.contact ? contactButton() : ""}${answer.retry ? `<button class="button secondary" type="button" data-uni-submit data-action="uni-retry" data-id="${answer.retry}">Reintentar</button>` : ""}</div></div>`;
 }
 
+function masiFloating() {
+  const open = state.masiOpen && state.page !== "ayuda";
+  return `<div class="masi-float">
+    ${open ? `<aside class="masi-drawer" id="masi-drawer" aria-label="Conversación con Masi">
+      <div class="masi-drawer-top"><button class="button quiet" type="button" data-action="page" data-page="ayuda">Abrir asistente</button>
+      <button class="icon-button" type="button" data-action="masi-close" aria-label="Cerrar Masi">${icon("close")}</button></div>
+      ${helpChat()}
+    </aside>` : ""}
+    <button class="masi-launcher" type="button" data-action="masi-toggle" aria-label="${open ? "Cerrar Masi" : "Abrir Masi"}" aria-expanded="${open}" ${open ? 'aria-controls="masi-drawer"' : ""}>${window.UNHIA_MASI.avatar}<span>Masi</span></button>
+  </div>`;
+}
+
 function helpView() {
   return `<div class="page-intro uni-intro"><h1>Asistente Masi</h1><p>${state.user.plan === "lite" ? "En Lite, Masi te guía con plantillas y ayuda sobre UNHIA. El plan Completo incluye respuestas con IA." : "Crea prompts, resuelve dudas y encuentra lo que necesitas en UNHIA."}</p>${state.user.plan === "lite" ? `<button class="button secondary" type="button" data-action="page" data-page="cuentas">Ver plan Completo</button>` : ""}</div>
-    <div class="help-grid"><section class="help-panel" aria-label="Chat con Masi">
+    <div class="help-grid">${helpChat()}
+    <aside class="uni-side">${state.masiBalance ? `<section class="help-panel help-contact" id="masi-balance" aria-live="polite">${masiBalanceMarkup()}</section>` : ""}<section class="help-panel help-contact"><h2>Cuentas y novedades</h2><div class="uni-faq">${uniInfo.map(([label, art], index) => `<button type="button" class="uni-starter" data-uni-submit data-action="uni-info" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div></section><section class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</section></aside></div>`;
+}
+
+function helpChat() {
+  return `<section class="help-panel" aria-label="Chat con Masi">
       <header class="uni-header"><span class="uni-avatar" aria-hidden="true"><span class="uni-antenna"></span><span class="uni-face"><i></i><i></i><b></b></span><span class="uni-book"></span></span><div><h2>Masi</h2><p>${state.uniAI ? "Asistente con IA" : "Modo guiado · Asistente de UNHIA"}</p></div>${state.uniAI ? '<button class="button secondary uni-reset" type="button" data-uni-submit data-action="uni-new-chat">Nueva conversación</button>' : ""}<div class="uni-tools" ${inPromptMode() ? "" : "hidden"}><button class="button secondary" type="button" data-uni-submit data-action="uni-start">Nuevo prompt</button><button class="button secondary" type="button" data-uni-submit data-action="uni-stop">Salir del creador</button></div></header>
       <div id="help-log" class="help-log" role="log" aria-label="Conversación">
         <div class="help-message"><strong>Masi</strong><p>${state.uniAI ? "¡Hola! Hazme una pregunta o cuéntame qué prompt quieres construir." : "¡Hola! Cuéntame, ¿qué vamos a crear hoy?"}</p></div>${state.helpMessages.map(helpEntry).join("")}${state.uniPending ? helpEntry(state.uniPending) : ""}</div>
       <div class="uni-starters" data-uni-starters ${hideUniStarters() ? "hidden" : ""} role="group" aria-label="Ideas para empezar">${uniStarters.map(([label, art], index) => `<button class="uni-starter" type="button" data-uni-submit data-action="uni-suggestion" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div>
       <form id="help-form" class="help-form"><label class="field">Tu mensaje<textarea name="question" rows="2" maxlength="6000" placeholder="Cuéntale a Masi qué necesitas…" required></textarea></label><button class="button primary" type="submit" data-uni-submit ${state.uniPending ? "disabled" : ""}>Enviar</button></form>
       ${state.uniAI ? `<p class="uni-data-note">Para responder, Masi envía tus mensajes a uno de los proveedores habilitados (${escapeHtml(state.uniProviders.map(name => ({ openai: "OpenAI", gemini: "Google Gemini", openrouter: "OpenRouter", freellmapi: "FreeLLMAPI" }[name] ?? name)).join(", "))}). Evita incluir datos personales sensibles.</p>` : ""}
-    </section><aside class="uni-side">${state.masiBalance ? `<section class="help-panel help-contact" id="masi-balance" aria-live="polite">${masiBalanceMarkup()}</section>` : ""}<section class="help-panel help-contact"><h2>Cuentas y novedades</h2><div class="uni-faq">${uniInfo.map(([label, art], index) => `<button type="button" class="uni-starter" data-uni-submit data-action="uni-info" data-id="${index}">${icon(art)}<span>${label}</span></button>`).join("")}</div></section><section class="help-panel help-contact"><h2>Hablar con un asesor</h2><p>Si tu consulta requiere atención personal, continúa por WhatsApp.</p>${contactButton()}</section></aside></div>`;
+    </section>`;
 }
 
 function tokenCount(tokens) { return Number(tokens).toLocaleString("es-PE"); }
@@ -581,6 +600,10 @@ function askHelp(value, options = {}) {
   const previousTopic = state.helpMessages.findLast(entry => entry.answer.topic)?.answer.topic;
   const support = window.UNHIA_SUPPORT.reply(question, personalArea(), previousTopic);
   if (support.topic === "promotions" && state.promotion) support.text = state.promotion;
+  if (support.topic === "services") {
+    appendHelpEntry({ question, answer: support });
+    return;
+  }
   if (state.uniAI) {
     if (!options.portal) return askUniModel(question, options, log);
     appendHelpEntry({ question, answer: support });
@@ -600,31 +623,55 @@ function supportAdminView() {
     <section class="help-panel help-settings section-block" aria-labelledby="promotion-settings-title"><h2 id="promotion-settings-title">Promoción publicada</h2><p>El aviso aparecerá en el portal y Masi podrá compartirlo. Deja el texto vacío para retirarlo.</p><form class="stack" id="promotion-form"><label class="field">Texto del aviso<textarea name="promotion" rows="4" maxlength="500">${escapeHtml(state.promotion)}</textarea></label><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Guardar aviso</button></form></section>`;
 }
 
+const services = window.UNHIA_SERVICES;
+const servicePages = { entretenimiento: "Entretenimiento", extras: "Extras para estudiar" };
+const serviceKind = id => `service_${id}`;
+const serviceFor = kind => kind.startsWith("service_") && Object.hasOwn(services, kind.slice(8)) ? services[kind.slice(8)] : null;
+
 const requestKinds = {
   subscription: { label: "Suscripción UNHIA Completo", description: "Accede a todo el banco de prompts y a las respuestas de Masi con IA.", action: "Solicitar suscripción" },
   new: { label: "Cuenta nueva", description: "Pide orientación para crear y configurar tu cuenta de ChatGPT.", action: "Pedir cuenta nueva" },
   renewal: { label: "Renovación", description: "Pide ayuda para renovar la suscripción de tu cuenta de ChatGPT.", action: "Solicitar renovación" },
   personal: { label: "Uso personal", description: "Solicita una cuenta individual de ChatGPT, de uso exclusivo para ti.", action: "Solicitar cuenta personal" },
+  ...Object.fromEntries(Object.entries(services).map(([id, service]) => [serviceKind(id), { label: service.name }])),
 };
 const requestStatuses = { pending: "Pendiente", reviewing: "En revisión", closed: "Cerrada", activated: "Activada" };
 const requestIsOpen = item => item.status === "pending" || item.status === "reviewing";
+
+function serviceView(page) {
+  const requests = state.accountRequests ?? [];
+  const group = Object.entries(services).filter(([, service]) => service.section === page);
+  const history = requests.filter(item => serviceFor(item.kind)?.section === page);
+  return `<div class="page-intro"><h1>${servicePages[page]}</h1><p>Solicita información sobre disponibilidad y precio al equipo de UNHIA.</p></div>
+    <div class="service-help"><button class="button secondary" type="button" data-action="masi-service">${icon("robot")} Preguntar a Masi</button>${contactButton()}</div>
+    <div class="service-grid">${group.map(([id, service]) => {
+      const kind = serviceKind(id);
+      const open = history.find(item => item.kind === kind && requestIsOpen(item));
+      return `<article class="service-card"><div class="service-brand"><img src="./brand/${service.logo}.svg" alt="" width="100" height="64"></div>
+        <h2>${escapeHtml(service.name)}</h2><p>${escapeHtml(service.description)}</p>
+        ${open ? `<button class="button secondary" type="button" data-action="service-chat" data-id="${escapeHtml(open.id)}">Ver conversación</button>`
+          : `<button class="button primary" type="button" data-action="new-request" data-id="${kind}">Solicitar servicio<span class="sr-only"> ${escapeHtml(service.name)}</span></button>`}</article>`;
+    }).join("")}</div>
+    <section class="section-block" aria-label="Mis solicitudes de servicios"><div class="section-head"><h2>Mis solicitudes</h2><button class="button secondary" type="button" data-action="refresh-requests">Actualizar</button></div>${state.accountRequests === null ? '<p>No se pudieron cargar las solicitudes.</p>' : requestCards(history, false)}</section>`;
+}
 
 function requestCards(items, forAdmin) {
   if (!items.length) return `<div class="empty">${forAdmin ? "Todavía no hay solicitudes." : "Todavía no has enviado solicitudes."}</div>`;
   return `<div class="request-list">${items.map(item => `<article class="help-panel request-item"><div class="admin-section-head"><div><h3>${escapeHtml(requestKinds[item.kind]?.label ?? "Solicitud de ChatGPT")} <span class="request-reference">#${escapeHtml(item.id)}</span></h3><p>${forAdmin ? `${escapeHtml(item.userName)} · ${escapeHtml(item.userEmail)} · ` : ""}${escapeHtml(formatDateTime(item.createdAt))}</p></div><span class="status-badge request-status" data-request-status="${escapeHtml(item.status)}">${escapeHtml(requestStatuses[item.status])}</span></div>
     ${item.note ? `<p class="request-text"><strong>Comentario:</strong> ${escapeHtml(item.note)}</p>` : ""}${item.reply ? `<p class="request-text"><strong>Respuesta de UNHIA:</strong> ${escapeHtml(item.reply)}</p>` : ""}
+    ${serviceFor(item.kind) ? `<button class="button secondary" type="button" data-action="service-chat" data-id="${escapeHtml(item.id)}">Conversación<span class="sr-only"> #${escapeHtml(item.id)}</span></button>` : ""}
     ${forAdmin && requestIsOpen(item) ? `<button class="button secondary" type="button" data-action="review-request" data-id="${escapeHtml(item.id)}">Atender solicitud<span class="sr-only"> #${escapeHtml(item.id)}</span></button>` : ""}</article>`).join("")}</div>`;
 }
 
 function requestsView(forAdmin = false) {
-  const items = (state.accountRequests ?? []).filter(item => forAdmin || item.userId === state.user.id);
+  const items = (state.accountRequests ?? []).filter(item => forAdmin || (item.userId === state.user.id && !serviceFor(item.kind)));
   const unavailable = state.accountRequests === null;
-  return `${forAdmin ? '<div class="admin-section-head"><div><h2>Solicitudes de suscripción y de ChatGPT</h2><p>Coordina el pago de las suscripciones y activa el plan Completo cuando esté confirmado.</p></div></div>' : `<div class="page-intro"><h1>Planes y cuentas</h1><p>Consulta tu plan de UNHIA y solicita servicios de ChatGPT.</p></div>
+  return `${forAdmin ? '<div class="admin-section-head"><div><h2>Solicitudes de cuentas y servicios</h2><p>Atiende pedidos de cuentas y servicios. Activa el plan Completo cuando confirmes el pago de la suscripción.</p></div></div>' : `<div class="page-intro"><h1>Planes y cuentas</h1><p>Consulta tu plan de UNHIA y solicita servicios de ChatGPT.</p></div>
     <section class="help-panel account-plan"><h2>Tu plan UNHIA: ${state.user.plan === "lite" ? "Lite" : "Completo"}</h2>
       ${state.user.plan === "lite" ? `<p>Tu cuenta gratuita incluye Masi en modo guiado y ${availablePrompts().length} prompts seleccionados. Con el plan Completo puedes usar Masi con IA y todo el banco.</p>
       <p>Envía la solicitud y coordina el precio y el pago con UNHIA por WhatsApp. El administrador activa el plan en tu misma cuenta cuando confirme el pago.</p>
       <div class="account-plan-actions"><button class="button primary" type="button" data-action="new-request" data-id="subscription" ${unavailable || items.some(item => item.kind === "subscription" && requestIsOpen(item)) ? "disabled" : ""}>${items.some(item => item.kind === "subscription" && requestIsOpen(item)) ? "Solicitud en curso" : "Solicitar suscripción"}</button>${contactButton()}</div>` : "<p>Tienes acceso a todo el banco de prompts y a Masi con IA, según el cupo de tu cuenta.</p>"}</section>
-    <h2>Cuentas de ChatGPT</h2><div class="request-options">${Object.entries(requestKinds).filter(([kind]) => kind !== "subscription").map(([kind, { label, description, action }]) => {
+    <h2>Cuentas de ChatGPT</h2><div class="request-options">${Object.entries(requestKinds).filter(([kind]) => kind !== "subscription" && !serviceFor(kind)).map(([kind, { label, description, action }]) => {
       const open = items.some(item => item.kind === kind && requestIsOpen(item));
       return `<article class="help-panel"><h2>${label}</h2><p>${description}</p><button class="button primary" type="button" data-action="new-request" data-id="${kind}" ${open || unavailable ? "disabled" : ""}>${open ? "Solicitud en curso" : action}</button></article>`;
     }).join("")}</div>
@@ -635,7 +682,56 @@ function requestsView(forAdmin = false) {
 function requestEditor(kind, item = null) {
   showDialog(item ? `Atender solicitud #${item.id}` : requestKinds[kind].label, `<form class="stack" id="${item ? "review-request-form" : "account-request-form"}" data-id="${escapeHtml(item?.id ?? kind)}">
     ${item ? `<label class="field">Estado<select name="status"><option value="reviewing">En revisión</option><option value="closed">Cerrada</option>${kind === "subscription" && item.userActive ? `<option value="activated">Confirmar pago y activar Completo</option>` : ""}</select></label>${kind === "subscription" ? "<p>Activa el plan solo después de confirmar el pago con el usuario.</p>" : ""}<label class="field">Respuesta al usuario<textarea name="text" rows="4" maxlength="400">${escapeHtml(item.reply)}</textarea></label>` : '<label class="field">Comentario (opcional)<textarea name="text" rows="4" maxlength="400" placeholder="Cuéntanos qué necesitas."></textarea></label>'}
-    <p>Evita incluir contraseñas, códigos de acceso o datos de pago.</p><p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Cancelar</button><button class="button primary" type="submit">${item ? "Guardar respuesta" : "Enviar solicitud"}</button></div></form>`);
+    <p>${!item && serviceFor(kind) ? "La solicitud llega a Administración. Puedes leer y responder mensajes desde Mis solicitudes." : "Evita incluir contraseñas, códigos de acceso o datos de pago."}</p><p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Cancelar</button><button class="button primary" type="submit">${item ? "Guardar respuesta" : "Enviar solicitud"}</button></div></form>`);
+}
+
+function serviceMessageMarkup(message) {
+  return `<article class="help-message"><strong>${message.sender === "admin" ? "Administración" : "Solicitante"}</strong><p>${escapeHtml(message.text)}</p><small>${escapeHtml(formatDateTime(message.createdAt))}</small></article>`;
+}
+
+async function serviceConversation(item) {
+  const viewer = state.user;
+  const conversation = state.server
+    ? await api(`account-requests/${encodeURIComponent(item.id)}/messages`)
+    : { messages: readStorage("sessionStorage", `service-chat:${item.id}`, []), status: item.status };
+  if (state.user !== viewer) return;
+  const name = serviceFor(item.kind).name;
+  const messages = [
+    ...(item.note ? [{ sender: "user", text: item.note, createdAt: item.createdAt }] : []),
+    ...conversation.messages,
+  ];
+  showDialog(`Conversación sobre ${name}`, `<button class="button secondary" type="button" data-action="service-chat" data-id="${escapeHtml(item.id)}">Actualizar conversación</button>
+    <div class="service-messages" aria-label="Mensajes" aria-live="polite">${messages.length
+      ? messages.map(serviceMessageMarkup).join("")
+      : '<p data-empty-messages>Aún no hay mensajes.</p>'}</div>
+    ${conversation.status === "closed" ? "<p>La solicitud está cerrada.</p>" : `<form id="service-message-form" class="stack" data-id="${escapeHtml(item.id)}"><label class="field">Mensaje<textarea name="text" rows="3" maxlength="400" required></textarea></label><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Enviar mensaje</button></form>`}`);
+  const log = dialog.querySelector(".service-messages");
+  log.scrollTop = log.scrollHeight;
+}
+
+async function sendServiceMessage(form) {
+  const id = form.dataset.id;
+  const item = state.accountRequests?.find(request => request.id === id);
+  if (!item || !serviceFor(item.kind)) return;
+  const text = String(new FormData(form).get("text")).trim();
+  if (!text) throw new Error("Escribe un mensaje.");
+  let message;
+  if (state.server) {
+    ({ message } = await api(`account-requests/${encodeURIComponent(id)}/messages`, "POST", { text }));
+  } else {
+    const key = `service-chat:${id}`;
+    const messages = readStorage("sessionStorage", key, []);
+    message = { sender: state.user.role, text, createdAt: new Date().toISOString() };
+    writeStorage("sessionStorage", key, [...messages, message]);
+  }
+  if (!dialog.open || !form.isConnected) return;
+  const log = dialog.querySelector(".service-messages");
+  log.querySelector("[data-empty-messages]")?.remove();
+  log.insertAdjacentHTML("beforeend", serviceMessageMarkup(message));
+  log.scrollTop = log.scrollHeight;
+  form.reset();
+  form.elements.namedItem("text").focus();
+  notify("Mensaje enviado.");
 }
 
 async function getAccountRequests() {
@@ -713,22 +809,23 @@ function renderApp() {
   const isAdmin = state.user.role === "admin";
   const demo = !state.server || state.demoServer;
   const area = personalArea();
-  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", cuentas: "Planes y cuentas", ayuda: "Asistente Masi", guardados: "Mis guardados", avisos: "Avisos y promociones", admin: "Administración" };
+  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", cuentas: "Planes y cuentas", ayuda: "Asistente Masi", guardados: "Mis guardados", avisos: "Avisos y promociones", admin: "Administración", ...servicePages };
   const initials = state.user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-  const view = state.page === "inicio" ? homeView() : state.page === "admin" ? adminView() : state.page === "prompts" ? promptBankView() : state.page === "cuentas" ? requestsView() : state.page === "ayuda" ? helpView() : state.page === "avisos" ? announcementsView() : libraryView();
+  const view = state.page === "inicio" ? homeView() : state.page === "admin" ? adminView() : state.page === "prompts" ? promptBankView() : state.page === "cuentas" ? requestsView() : state.page === "ayuda" ? helpView() : state.page === "avisos" ? announcementsView() : Object.hasOwn(servicePages, state.page) ? serviceView(state.page) : libraryView();
   root.innerHTML = `<div class="shell"><aside class="sidebar">${brand()}
     <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Banco de prompts", "prompts", "sparkle")}${pageButton("Asistente Masi", "ayuda", "robot")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Planes y cuentas", "cuentas", "key")}${pageButton("Avisos y promociones", "avisos", "bell")}
+    ${pageButton("Entretenimiento", "entretenimiento", "board")}${pageButton("Extras para estudiar", "extras", "cap")}
     <span class="nav-label">${area ? "Mi área" : "Áreas de trabajo"}</span>${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? `<span class="nav-label">Gestión</span>${pageButton("Administración", "admin", "shield")}` : ""}</nav>
-    <details class="portal-mobile-menu"><summary class="button secondary">${icon("menu")} Menú</summary><nav aria-label="Más secciones">${pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Avisos y promociones", "avisos", "bell")}${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? pageButton("Administración", "admin", "shield") : ""}<a class="nav-link" href="./index.html">${icon("globe")} Volver a la portada</a></nav></details>
+    <details class="portal-mobile-menu"><summary class="button secondary">${icon("menu")} Menú</summary><nav aria-label="Más secciones">${pageButton("Entretenimiento", "entretenimiento", "board")}${pageButton("Extras para estudiar", "extras", "cap")}${pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Avisos y promociones", "avisos", "bell")}${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? pageButton("Administración", "admin", "shield") : ""}<a class="nav-link" href="./index.html">${icon("globe")} Volver a la portada</a></nav></details>
     <div class="sidebar-bottom"><a class="nav-link portal-home-link" href="./index.html">${icon("globe")}<span>Volver a la portada</span></a><div class="side-note">${icon("sparkle")}<div><strong>IA al alcance de todos</strong><span>Recursos para la comunidad académica.</span></div></div></div></aside>
     <nav class="portal-mobile-nav" aria-label="Navegación rápida">${pageButton("Inicio", "inicio", "home")}${pageButton("Prompts", "prompts", "sparkle")}${pageButton("Masi", "ayuda", "robot")}${pageButton("Cuentas", "cuentas", "key")}</nav><div class="workspace"><header class="topbar"><div class="topbar-title"><span>Mi espacio</span><span aria-hidden="true">/</span><strong>${titles[state.page]}</strong></div><div class="top-actions">${demo ? '<span class="preview-badge">Modo demo</span>' : ""}
         <button type="button" class="icon-button top-search" data-action="search" aria-label="Buscar en la biblioteca" title="Buscar en la biblioteca">${icon("search")}</button>
         <details class="profile-menu"><summary class="profile-button" aria-label="Menú de cuenta"><span class="avatar">${escapeHtml(initials)}</span><span class="profile-name"><strong>${escapeHtml(state.user.name)}</strong><small>${isAdmin ? "Administrador" : state.user.plan === "lite" ? "Plan Lite" : "Plan Completo"}</small></span>${icon("chevron")}</summary><div class="menu-panel"><button class="button quiet" type="button" data-action="logout">${icon("exit")}${demo ? "Cambiar cuenta" : "Cerrar sesión"}</button></div></details>
-      </div></header><main id="main-content" tabindex="-1" class="main-content">${view}<footer class="portal-footer"><strong>UNHIA</strong><span>Espacio académico</span></footer></main></div></div>`;
-  if (state.page === "ayuda" && state.uniAI) {
+      </div></header><main id="main-content" tabindex="-1" class="main-content">${view}<footer class="portal-footer"><strong>UNHIA</strong><span>Espacio académico</span></footer></main></div></div>${masiFloating()}`;
+  if (state.page === "ayuda" || state.masiOpen) {
     syncUniControls();
     const log = root.querySelector("#help-log");
-    log.scrollTop = log.scrollHeight;
+    if (log) log.scrollTop = log.scrollHeight;
   }
 }
 
@@ -807,6 +904,7 @@ async function loadSession(user) {
   state.uniMode = "chat";
   state.uniHistory = [];
   state.uniPending = null;
+  state.masiOpen = false;
   state.supportNumber = "";
   state.promotion = "";
   state.accountRequests = null;
@@ -871,6 +969,7 @@ async function signIn(email, password) {
 
 function navigate(page, area = "") {
   if (page === "admin" && state.user?.role !== "admin") return;
+  if (page === "ayuda") state.masiOpen = false;
   state.page = page;
   state.area = page === "biblioteca" ? (personalArea() || area) : "";
   state.query = "";
@@ -1065,6 +1164,24 @@ function downloadTemplate(resource) {
   notify("Plantilla descargada.");
 }
 
+function toggleMasi(open) {
+  if (!state.user) return;
+  if (state.page === "ayuda") {
+    root.querySelector("#help-form textarea")?.focus();
+    return;
+  }
+  state.masiOpen = open;
+  renderApp();
+  root.querySelector(open ? "#help-form textarea" : ".masi-launcher")?.focus({ preventScroll: true });
+}
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && state.masiOpen && !dialog.open) {
+    event.preventDefault();
+    toggleMasi(false);
+  }
+});
+
 document.addEventListener("click", async event => {
   const button = event.target.closest("button[data-action]");
   if (!button || button.disabled) return;
@@ -1075,7 +1192,21 @@ document.addEventListener("click", async event => {
   let busy = false;
   try {
     switch (action) {
-      case "page": navigate(page, area); break;
+      case "page":
+        if (button.closest(".masi-drawer")) state.masiOpen = false;
+        navigate(page, area);
+        break;
+      case "masi-toggle": toggleMasi(!state.masiOpen); break;
+      case "masi-close": toggleMasi(false); break;
+      case "masi-service":
+        toggleMasi(true);
+        askHelp(state.page === "extras" ? "¿Cómo solicito Canva o CapCut?" : "¿Cómo solicito un servicio de entretenimiento?", { portal: true });
+        break;
+      case "service-chat": {
+        const item = state.accountRequests?.find(entry => entry.id === id);
+        if (item && serviceFor(item.kind)) await serviceConversation(item);
+        break;
+      }
       case "new-request": if (state.user && Object.hasOwn(requestKinds, id)) requestEditor(id); break;
       case "review-request": {
         const item = state.accountRequests?.find(entry => entry.id === id);
@@ -1103,7 +1234,7 @@ document.addEventListener("click", async event => {
             state.uniMode = "chat";
           }
           state.accountRequests = items;
-          if (state.page === "cuentas" || (state.page === "admin" && state.adminTab === "requests")) {
+          if (state.page === "cuentas" || Object.hasOwn(servicePages, state.page) || (state.page === "admin" && state.adminTab === "requests")) {
             renderApp();
             root.querySelector('[data-action="refresh-requests"]')?.focus();
           }
@@ -1348,7 +1479,7 @@ document.addEventListener("submit", async event => {
     input.focus();
     return;
   }
-  if (!["login-form", "register-form", "resource-form", "user-form", "password-form", "support-form", "promotion-form", "account-request-form", "review-request-form", "masi-limit-form"].includes(form.id)) return;
+  if (!["login-form", "register-form", "resource-form", "user-form", "password-form", "support-form", "promotion-form", "account-request-form", "review-request-form", "service-message-form", "masi-limit-form"].includes(form.id)) return;
   event.preventDefault();
   const send = form.querySelector('button[type="submit"]');
   if (send.disabled) return;
@@ -1375,6 +1506,8 @@ document.addEventListener("submit", async event => {
       dialog.close();
       renderApp();
       notify("Cupo de Masi actualizado.");
+    } else if (form.id === "service-message-form") {
+      await sendServiceMessage(form);
     } else if (form.id === "account-request-form" || form.id === "review-request-form") {
       await submitAccountRequest(form);
     } else if (state.user?.role === "admin") {

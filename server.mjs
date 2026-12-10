@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import defaultResourcesImport from './docs/library.js';
 import promptCatalog from './docs/prompts.js';
+import serviceCatalog from './docs/services.js';
 import { generateUniReply, parseUniRequest, reserveInputTokens, uniProviders } from './uni-ai.mjs';
 import { initializeMasiCredits, readMasiBalance, reserveMasiCredits, setMasiLimit, settleMasiCredits } from './masi-credits.mjs';
 
@@ -306,11 +307,14 @@ function migrateUsersTable(database) {
   }
 }
 
+const REQUEST_KINDS = ['new', 'renewal', 'personal', 'subscription',
+  ...Object.keys(serviceCatalog).map(id => `service_${id}`)];
+
 const ACCOUNT_REQUESTS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS account_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL CHECK (kind IN ('new', 'renewal', 'personal', 'subscription')),
+    kind TEXT NOT NULL CHECK (kind IN ('new', 'renewal', 'personal', 'subscription') OR kind GLOB 'service_*'),
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'closed', 'activated')),
     note TEXT NOT NULL DEFAULT '',
     reply TEXT NOT NULL DEFAULT '',
@@ -322,7 +326,7 @@ function initializeAccountRequests(database) {
   database.exec('BEGIN IMMEDIATE');
   try {
     const schema = database.prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'account_requests'").get();
-    if (schema && !schema.sql.includes("'subscription'")) {
+    if (schema && !schema.sql.includes("'service_*'")) {
       database.exec(`
         ALTER TABLE account_requests RENAME TO old_account_requests;
         ${ACCOUNT_REQUESTS_SCHEMA}
@@ -339,6 +343,15 @@ function initializeAccountRequests(database) {
       CREATE UNIQUE INDEX IF NOT EXISTS account_requests_open_idx
         ON account_requests(user_id, kind) WHERE status IN ('pending', 'reviewing');
       CREATE INDEX IF NOT EXISTS account_requests_user_idx ON account_requests(user_id, id DESC);
+      CREATE TABLE IF NOT EXISTS account_request_messages (
+        id INTEGER PRIMARY KEY,
+        request_id INTEGER NOT NULL REFERENCES account_requests(id) ON DELETE CASCADE,
+        sender TEXT NOT NULL CHECK (sender IN ('user', 'admin')),
+        text TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS account_request_messages_request_idx
+        ON account_request_messages(request_id, id);
       COMMIT;
     `);
   } catch (error) {
@@ -1061,7 +1074,7 @@ async function handleApi(request, response, pathname) {
     }
     if (request.method === 'POST') {
       const body = await readJsonBody(request);
-      if (!['new', 'renewal', 'personal', 'subscription'].includes(body.kind)) throw new HttpError(400, 'Selecciona una solicitud válida.');
+      if (!REQUEST_KINDS.includes(body.kind)) throw new HttpError(400, 'Selecciona una solicitud válida.');
       const note = requestText(body.note);
       let id;
       withTransaction(() => {
@@ -1076,6 +1089,45 @@ async function handleApi(request, response, pathname) {
           .run(user.id, body.kind, note, now, now).lastInsertRowid;
       });
       sendJson(response, 201, { request: accountRequestJson(db.prepare(`${ACCOUNT_REQUEST_SELECT} WHERE r.id = ?`).get(id)) });
+      return;
+    }
+    methodNotAllowed(['GET', 'POST']);
+  }
+
+  const messagesMatch = pathname.match(/^\/api\/account-requests\/(\d+)\/messages$/);
+  if (messagesMatch) {
+    const user = requireUser(request);
+    const id = parseId(messagesMatch[1]);
+    const conversation = () => {
+      const row = db.prepare('SELECT id, user_id, kind, status FROM account_requests WHERE id = ?').get(id);
+      if (!row || !row.kind.startsWith('service_') || (user.role !== 'admin' && String(row.user_id) !== String(user.id))) {
+        throw new HttpError(404, 'No se encontró la conversación.');
+      }
+      return row;
+    };
+    if (request.method === 'GET') {
+      const row = conversation();
+      const messages = db.prepare(`SELECT sender, text, created_at FROM (
+        SELECT id, sender, text, created_at FROM account_request_messages WHERE request_id = ?
+        ORDER BY id DESC LIMIT 100
+      ) ORDER BY id`).all(id).map(entry => ({
+        sender: entry.sender, text: entry.text, createdAt: new Date(entry.created_at).toISOString(),
+      }));
+      sendJson(response, 200, { messages, status: row.status });
+      return;
+    }
+    if (request.method === 'POST') {
+      const text = requestText((await readJsonBody(request)).text);
+      if (!text) throw new HttpError(400, 'Escribe un mensaje.');
+      const now = Date.now();
+      withTransaction(() => {
+        const row = conversation();
+        if (row.status === 'closed') throw new HttpError(409, 'La solicitud ya está cerrada.');
+        db.prepare('INSERT INTO account_request_messages (request_id, sender, text, created_at) VALUES (?, ?, ?, ?)')
+          .run(id, user.role, text, now);
+        db.prepare('UPDATE account_requests SET updated_at = ? WHERE id = ?').run(now, id);
+      });
+      sendJson(response, 201, { message: { sender: user.role, text, createdAt: new Date(now).toISOString() } });
       return;
     }
     methodNotAllowed(['GET', 'POST']);
