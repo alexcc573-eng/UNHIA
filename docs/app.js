@@ -140,8 +140,9 @@ async function api(path, method = "GET", body) {
     options.body = JSON.stringify(body);
   }
   const response = await fetch(`./api/${path}`, options);
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error ?? "No se pudo completar la solicitud.");
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error ?? "No se pudo completar la solicitud.");
+  if (!data || typeof data !== "object") throw new Error("Respuesta inválida del servidor. Intenta nuevamente.");
   return data;
 }
 
@@ -156,20 +157,21 @@ function pageButton(label, page, iconName, area = "") {
 
 function loginView(error = "") {
   const demo = !state.server || state.demoServer;
-  root.innerHTML = `<main class="login-layout" id="main-content">
+  root.innerHTML = `<main class="login-layout" id="main-content" tabindex="-1">
     <section class="login-panel">${brand()}
       <div class="login-card"><h1>Ingresa a UNHIA</h1><p>Abre tu biblioteca de guías y plantillas académicas.</p>
         <form id="login-form" class="stack">
-          <label class="field">Usuario o correo electrónico<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+          <label class="field">Correo electrónico<input name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
           <label class="field">Contraseña<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
           <p class="form-error" role="alert" ${error ? "" : "hidden"}>${escapeHtml(error)}</p>
           <button class="button primary" type="submit">Iniciar sesión</button>
         </form>
         ${demo ? `<div class="login-actions"><p>Explora con una cuenta de demostración.</p><button class="button secondary" type="button" data-action="demo-login" data-id="0">Probar como usuario</button><button class="button secondary" type="button" data-action="demo-login" data-id="1">Probar como administrador</button></div>` : `<div class="login-actions"><p>¿Primera vez en UNHIA?</p><a class="button secondary" href="./portal.html?registro=1">Crear cuenta Lite gratis</a></div>`}
       </div>
+      <div class="login-support">${window.UNHIA_MASI.guest(demo)}</div>
     </section>
     <aside class="login-art"><div><p class="hero-label">UNHIA</p><h2>Enseña, estudia e investiga con mejores recursos.</h2><p>Guías y plantillas para cada etapa de tu trabajo académico.</p></div><img src="./hero.png" alt=""></aside>
-  </main>${window.UNHIA_MASI.guest}`;
+  </main>`;
 }
 
 function registerView() {
@@ -478,9 +480,10 @@ function helpEntry({ question, answer }) {
     <div class="help-message${answer.prompt || answer.generated ? " uni-answer" : ""}"><strong>Masi</strong><p>${escapeHtml(answer.text)}</p>${answer.prompt ? `<section class="uni-prompt" aria-label="Prompt generado"><div class="uni-prompt-head"><strong>Prompt listo para usar</strong><button class="button secondary" type="button" data-action="uni-copy">Copiar prompt</button></div><pre tabindex="0" aria-label="Texto del prompt">${escapeHtml(answer.prompt)}</pre></section>` : ""}${action ? `<button class="button secondary" type="button" data-action="page" data-page="${escapeHtml(answer.page)}">${action}</button>` : ""}${answer.contact ? contactButton() : ""}${answer.retry ? `<button class="button secondary" type="button" data-uni-submit data-action="uni-retry" data-id="${answer.retry}">Reintentar</button>` : ""}</div></div>`;
 }
 
-function masiFloating() {
-  const open = state.masiOpen && state.page !== "ayuda";
-  return `<div class="masi-float">
+function masiControl() {
+  if (state.page === "ayuda") return "";
+  const open = state.masiOpen;
+  return `<div class="masi-control${open ? " is-open" : ""}">
     ${open ? `<aside class="masi-drawer" id="masi-drawer" aria-label="Conversación con Masi">
       <div class="masi-drawer-top"><button class="button quiet" type="button" data-action="page" data-page="ayuda">Abrir asistente</button>
       <button class="icon-button" type="button" data-action="masi-close" aria-label="Cerrar Masi">${icon("close")}</button></div>
@@ -809,19 +812,19 @@ function renderApp() {
   const isAdmin = state.user.role === "admin";
   const demo = !state.server || state.demoServer;
   const area = personalArea();
-  const titles = { inicio: "Inicio", biblioteca: areas[area]?.label ?? "Biblioteca", prompts: "Banco de prompts", cuentas: "Planes y cuentas", ayuda: "Asistente Masi", guardados: "Mis guardados", avisos: "Avisos y promociones", admin: "Administración", ...servicePages };
+  const titles = { inicio: "Inicio", biblioteca: areas[state.area || area]?.label ?? "Biblioteca", prompts: "Banco de prompts", cuentas: "Planes y cuentas", ayuda: "Asistente Masi", guardados: "Mis guardados", avisos: "Avisos y promociones", admin: "Administración", ...servicePages };
   const initials = state.user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
   const view = state.page === "inicio" ? homeView() : state.page === "admin" ? adminView() : state.page === "prompts" ? promptBankView() : state.page === "cuentas" ? requestsView() : state.page === "ayuda" ? helpView() : state.page === "avisos" ? announcementsView() : Object.hasOwn(servicePages, state.page) ? serviceView(state.page) : libraryView();
   root.innerHTML = `<div class="shell"><aside class="sidebar">${brand()}
     <nav class="nav" aria-label="Navegación principal"><span class="nav-label">Tu espacio</span>${pageButton("Inicio", "inicio", "home")}${pageButton("Banco de prompts", "prompts", "sparkle")}${pageButton("Asistente Masi", "ayuda", "robot")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Planes y cuentas", "cuentas", "key")}${pageButton("Avisos y promociones", "avisos", "bell")}
     ${pageButton("Entretenimiento", "entretenimiento", "board")}${pageButton("Extras para estudiar", "extras", "cap")}
     <span class="nav-label">${area ? "Mi área" : "Áreas de trabajo"}</span>${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? `<span class="nav-label">Gestión</span>${pageButton("Administración", "admin", "shield")}` : ""}</nav>
-    <details class="portal-mobile-menu"><summary class="button secondary">${icon("menu")} Menú</summary><nav aria-label="Más secciones">${pageButton("Entretenimiento", "entretenimiento", "board")}${pageButton("Extras para estudiar", "extras", "cap")}${pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Avisos y promociones", "avisos", "bell")}${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? pageButton("Administración", "admin", "shield") : ""}<a class="nav-link" href="./index.html">${icon("globe")} Volver a la portada</a></nav></details>
+    <details class="portal-mobile-menu"><summary class="button secondary">${icon("menu")} Menú</summary><nav aria-label="Más secciones">${pageButton("Entretenimiento", "entretenimiento", "board")}${pageButton("Extras para estudiar", "extras", "cap")}${area ? "" : pageButton("Biblioteca", "biblioteca", "library")}${pageButton("Mis guardados", "guardados", "bookmark")}${pageButton("Avisos y promociones", "avisos", "bell")}${visibleAreas().map(([id, item]) => pageButton(item.label, "biblioteca", item.icon, id)).join("")}${isAdmin ? pageButton("Administración", "admin", "shield") : ""}<a class="nav-link" href="./index.html">${icon("globe")} Volver a la portada</a></nav></details>
     <div class="sidebar-bottom"><a class="nav-link portal-home-link" href="./index.html">${icon("globe")}<span>Volver a la portada</span></a><div class="side-note">${icon("sparkle")}<div><strong>IA al alcance de todos</strong><span>Recursos para la comunidad académica.</span></div></div></div></aside>
     <nav class="portal-mobile-nav" aria-label="Navegación rápida">${pageButton("Inicio", "inicio", "home")}${pageButton("Prompts", "prompts", "sparkle")}${pageButton("Masi", "ayuda", "robot")}${pageButton("Cuentas", "cuentas", "key")}</nav><div class="workspace"><header class="topbar"><div class="topbar-title"><span>Mi espacio</span><span aria-hidden="true">/</span><strong>${titles[state.page]}</strong></div><div class="top-actions">${demo ? '<span class="preview-badge">Modo demo</span>' : ""}
-        <button type="button" class="icon-button top-search" data-action="search" aria-label="Buscar en la biblioteca" title="Buscar en la biblioteca">${icon("search")}</button>
+        ${masiControl()}<button type="button" class="icon-button top-search" data-action="search" aria-label="Buscar en la biblioteca" title="Buscar en la biblioteca">${icon("search")}</button>
         <details class="profile-menu"><summary class="profile-button" aria-label="Menú de cuenta"><span class="avatar">${escapeHtml(initials)}</span><span class="profile-name"><strong>${escapeHtml(state.user.name)}</strong><small>${isAdmin ? "Administrador" : state.user.plan === "lite" ? "Plan Lite" : "Plan Completo"}</small></span>${icon("chevron")}</summary><div class="menu-panel"><button class="button quiet" type="button" data-action="logout">${icon("exit")}${demo ? "Cambiar cuenta" : "Cerrar sesión"}</button></div></details>
-      </div></header><main id="main-content" tabindex="-1" class="main-content">${view}<footer class="portal-footer"><strong>UNHIA</strong><span>Espacio académico</span></footer></main></div></div>${masiFloating()}`;
+      </div></header><main id="main-content" tabindex="-1" class="main-content">${view}<footer class="portal-footer"><strong>UNHIA</strong><span>Espacio académico</span></footer></main></div></div>`;
   if (state.page === "ayuda" || state.masiOpen) {
     syncUniControls();
     const log = root.querySelector("#help-log");
@@ -949,10 +952,10 @@ async function loadSession(user) {
   state.favorites = new Set(readStorage("localStorage", favoritesKey(), []));
   state.savedPrompts = new Set(readStorage("localStorage", `${favoritesKey()}:prompts`, []));
   state.promptFilters = { query: "", group: "", category: "", purpose: "", page: 1 };
-  const requestedArea = new URLSearchParams(location.search).get("area");
-  const openArea = user.role !== "admin" && Object.hasOwn(areas, requestedArea) ? (personalArea() || requestedArea) : "";
-  state.page = openArea ? "biblioteca" : "inicio";
-  state.area = openArea;
+  const route = readPortalRoute();
+  state.page = route.page;
+  state.area = route.area;
+  updatePortalURL(route, true);
   state.query = "";
   state.adminTab = "overview";
   state.userFilters = { query: "", role: "", status: "", area: "" };
@@ -967,11 +970,38 @@ async function signIn(email, password) {
   await loadSession(account);
 }
 
-function navigate(page, area = "") {
-  if (page === "admin" && state.user?.role !== "admin") return;
-  if (page === "ayuda") state.masiOpen = false;
+const portalPages = new Set(["inicio", "biblioteca", "prompts", "cuentas", "ayuda", "guardados", "avisos", "admin", ...Object.keys(servicePages)]);
+
+function normalizePortalRoute(page, area = "") {
+  if (!portalPages.has(page) || (page === "admin" && state.user?.role !== "admin")) page = "inicio";
+  return { page, area: page === "biblioteca" ? (personalArea() || (Object.hasOwn(areas, area) ? area : "")) : "" };
+}
+
+function readPortalRoute() {
+  const params = new URLSearchParams(location.search);
+  const area = params.get("area") || "";
+  return normalizePortalRoute(params.get("page") || (Object.hasOwn(areas, area) ? "biblioteca" : "inicio"), area);
+}
+
+function updatePortalURL(route, replace = false) {
+  const url = new URL(location.href);
+  url.searchParams.delete("registro");
+  if (route.page === "inicio") url.searchParams.delete("page");
+  else url.searchParams.set("page", route.page);
+  if (route.area) url.searchParams.set("area", route.area);
+  else url.searchParams.delete("area");
+  url.hash = "";
+  if (url.href !== location.href) history[replace ? "replaceState" : "pushState"](null, "", url.href);
+}
+
+function navigate(page, area = "", fromHistory = false) {
+  if (!state.user) return;
+  const route = normalizePortalRoute(page, area);
+  page = route.page;
+  state.masiOpen = false;
   state.page = page;
-  state.area = page === "biblioteca" ? (personalArea() || area) : "";
+  state.area = route.area;
+  updatePortalURL(route, fromHistory);
   state.query = "";
   renderApp();
   if (page === "ayuda" && state.server) {
@@ -986,6 +1016,15 @@ function navigate(page, area = "") {
   window.scrollTo(0, 0);
   document.querySelector("#main-content").focus({ preventScroll: true });
 }
+
+window.addEventListener("popstate", () => {
+  if (dialog.open) dialog.close();
+  if (state.user) {
+    const route = readPortalRoute();
+    if (route.page !== state.page || route.area !== state.area) navigate(route.page, route.area, true);
+  } else if (state.server && !state.demoServer && new URLSearchParams(location.search).has("registro")) registerView();
+  else loginView();
+});
 
 function primaryError(env, error) {
   const field = env.querySelector(".form-error");
@@ -1172,13 +1211,16 @@ function toggleMasi(open) {
   }
   state.masiOpen = open;
   renderApp();
-  root.querySelector(open ? "#help-form textarea" : ".masi-launcher")?.focus({ preventScroll: true });
+  (root.querySelector(open ? "#help-form textarea" : ".masi-launcher") || root.querySelector("[data-action=masi-service]"))?.focus({ preventScroll: true });
 }
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && state.masiOpen && !dialog.open) {
     event.preventDefault();
     toggleMasi(false);
+  } else if (event.key === "Escape") {
+    const menu = root.querySelector(".portal-mobile-menu[open], .profile-menu[open], .masi-guest[open]");
+    if (menu) { menu.open = false; menu.querySelector("summary")?.focus(); }
   }
 });
 
@@ -1198,10 +1240,13 @@ document.addEventListener("click", async event => {
         break;
       case "masi-toggle": toggleMasi(!state.masiOpen); break;
       case "masi-close": toggleMasi(false); break;
-      case "masi-service":
-        toggleMasi(true);
-        askHelp(state.page === "extras" ? "¿Cómo solicito Canva o CapCut?" : "¿Cómo solicito un servicio de entretenimiento?", { portal: true });
+      case "masi-service": {
+        const question = state.page === "extras" ? "¿Cómo solicito Canva o CapCut?" : "¿Cómo solicito un servicio de entretenimiento?";
+        if (window.matchMedia("(max-width: 840px)").matches) navigate("ayuda");
+        else toggleMasi(true);
+        askHelp(question, { portal: true });
         break;
+      }
       case "service-chat": {
         const item = state.accountRequests?.find(entry => entry.id === id);
         if (item && serviceFor(item.kind)) await serviceConversation(item);
@@ -1285,9 +1330,10 @@ document.addEventListener("click", async event => {
       }
       case "search": navigate("biblioteca"); document.querySelector("#resource-search").focus(); break;
       case "filter":
-        state.area = area;
+        state.area = normalizePortalRoute("biblioteca", area).area;
+        updatePortalURL({ page: state.page, area: state.area }, true);
         renderApp();
-        root.querySelector('[data-action="filter"][aria-pressed="true"]').focus();
+        root.querySelector('[data-action="filter"][aria-pressed="true"]')?.focus();
         break;
       case "guide": if (resource) guideView(resource); break;
       case "open-prompt": {
@@ -1371,6 +1417,9 @@ document.addEventListener("click", async event => {
         state.uniPending = null;
         state.uniHistory = [];
         state.helpMessages = [];
+        state.masiOpen = false;
+        if (dialog.open) dialog.close();
+        updatePortalURL({ page: "inicio", area: "" }, true);
         loginView();
         break;
       case "admin-tab":

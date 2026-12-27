@@ -1521,25 +1521,28 @@ tbody tr:hover {
   position: relative;
   z-index: 2;
   display: grid;
-  place-items: center;
-  padding: clamp(2rem, 6vw, 5rem);
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: clamp(1.5rem, 4vh, 2.5rem);
+  padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1.4rem, 5vw, 4rem);
   background: var(--paper);
+  min-width: 0;
 }
 
 .login-panel > .brand {
-  position: absolute;
-  top: clamp(1.4rem, 4vw, 2.8rem);
-  left: clamp(1.4rem, 5vw, 4rem);
-  padding: 0;
-}
-
-.login-card {
   width: min(100%, 28rem);
+  padding: 0;
 }
 
-.login-card > .brand {
-  margin-bottom: clamp(2.2rem, 6vh, 4rem);
-  padding: 0;
+.login-card, .login-support {
+  width: min(100%, 28rem);
+  min-width: 0;
+}
+
+.login-support {
+  display: grid;
+  justify-items: start;
 }
 
 .login-card h1 {
@@ -1747,6 +1750,7 @@ dialog[open] {
   z-index: 100;
   right: 1.25rem;
   bottom: 1.25rem;
+  pointer-events: none;
   display: flex;
   max-width: min(24rem, calc(100vw - 2rem));
   align-items: flex-start;
@@ -2017,8 +2021,9 @@ dialog[open] {
   }
 
   .login-panel {
-    min-height: 70vh;
-    padding: 2.25rem 1.4rem;
+    min-height: 0;
+    padding: 1.5rem 1.4rem 2rem;
+    gap: 1.5rem;
   }
 
   .login-art {
