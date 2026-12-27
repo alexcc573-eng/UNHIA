@@ -31,13 +31,9 @@
 .service-messages { display: grid; gap: .6rem; max-height: 35vh; overflow: auto; margin-bottom: 1rem; }
 .service-messages .help-message p { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.masi-float {
-  --masi-bottom: max(1rem, env(safe-area-inset-bottom));
-  position: fixed;
-  z-index: 32;
-  inset: auto max(1rem, env(safe-area-inset-right)) var(--masi-bottom) auto;
-}
-.masi-float:not(.masi-guest) { --masi-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+.masi-control { position: relative; flex: 0 0 auto; }
+.masi-guest { min-width: 0; max-width: 100%; }
+.masi-guest > summary { width: fit-content; }
 .masi-launcher {
   display: flex;
   align-items: center;
@@ -72,7 +68,7 @@
 .masi-face b { position: absolute; bottom: .3rem; width: .53rem; height: .18rem; border-bottom: 2px solid currentColor; border-radius: 50%; }
 .masi-drawer, .masi-guest-panel {
   position: absolute;
-  inset: auto 0 calc(100% + .6rem) auto;
+  inset: calc(100% + .6rem) 0 auto auto;
   width: min(25rem, calc(100vw - 2rem));
   box-sizing: border-box;
   background: #f9fcfa;
@@ -84,7 +80,7 @@
 .masi-drawer {
   display: flex;
   flex-direction: column;
-  max-height: min(37rem, calc(100dvh - var(--masi-bottom) - 4.5rem));
+  max-height: min(37rem, calc(100dvh - 5.5rem));
   overflow: auto;
 }
 .masi-drawer-top {
@@ -105,11 +101,13 @@
 .masi-drawer .uni-header .uni-avatar { display: none; }
 .masi-drawer .uni-starters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .masi-drawer .uni-starter { min-height: 2.6rem; }
-.masi-guest-panel { padding: 1rem; }
+.masi-guest-panel { position: static; width: min(100%, 25rem); margin-top: .6rem; padding: 1rem; box-shadow: none; }
 .masi-guest-panel h2, .masi-guest-panel p { margin: 0 0 .6rem; }
 .masi-guest-panel a { display: inline-block; margin: 0 .8rem .2rem 0; color: #165b42; font-weight: 700; }
-@media (max-width: 760px) {
-  .masi-float:not(.masi-guest) { --masi-bottom: calc(4.4rem + env(safe-area-inset-bottom)); }
+@media (max-width: 840px) {
+  .masi-control:not(.is-open) { display: none; }
+  .masi-control.is-open .masi-drawer { position: fixed; inset: max(1rem, env(safe-area-inset-top)) 1rem auto auto; max-height: calc(100dvh - 2rem); z-index: 40; }
+  .masi-control.is-open .masi-launcher > span:last-child { display: none; }
   .masi-drawer .uni-starters { display: none; }
   .masi-drawer .uni-header { flex-wrap: wrap; }
 }

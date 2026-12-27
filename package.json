@@ -3,10 +3,13 @@
   "version": "0.2.0",
   "private": true,
   "type": "commonjs",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",
     "demo": "node server.mjs --demo",
-    "check": "node --check server.mjs && node --check docs/app.js && node --check docs/library.js"
+    "check": "node --check server.mjs && node --check uni-ai.mjs && node --check masi-credits.mjs && node --check docs/app.js && node --check docs/landing.js && node --check docs/masi-guest.js && node --check docs/library.js && node --check docs/prompts.js && node --check docs/services.js && node --check docs/support.js && node --check docs/uni.js",
+    "test": "node tests/smoke.mjs"
   }
 }

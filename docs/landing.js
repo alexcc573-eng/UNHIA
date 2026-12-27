@@ -10,3 +10,25 @@ if (location.hostname.endsWith(".github.io")) {
   }
   document.querySelector("[data-demo-link]").hidden = false;
 }
+
+// A single set of links for both desktop and mobile.
+const menuButton = document.querySelector(".mobile-menu-toggle");
+const siteNav = document.querySelector("#site-nav");
+if (menuButton && siteNav) {
+  const setMenu = open => {
+    menuButton.setAttribute("aria-expanded", String(open));
+    siteNav.classList.toggle("is-open", open);
+  };
+  menuButton.hidden = false;
+  menuButton.addEventListener("click", () => setMenu(menuButton.getAttribute("aria-expanded") !== "true"));
+  siteNav.addEventListener("click", event => { if (event.target.closest("a")) setMenu(false); });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && menuButton.getAttribute("aria-expanded") === "true") {
+      setMenu(false);
+      menuButton.focus();
+    }
+  });
+  document.addEventListener("click", event => {
+    if (!siteNav.contains(event.target) && !menuButton.contains(event.target)) setMenu(false);
+  });
+}
