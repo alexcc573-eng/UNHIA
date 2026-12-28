@@ -1,139 +1,164 @@
-:root {
-  color-scheme: light;
-  --ink: #143228;
-  --text: #344942;
-  --forest: #0b231b;
-  --mint: #b3e3c4;
-  --gold: #f1c87a;
-  --paper: #f8f8f3;
-  --line: #d6e0d6;
-  --serif: Georgia, 'Times New Roman', serif;
-  --sans: Inter, ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
-}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+:root{--petrol:#073b36;--emerald:#11966f;--mint:#a7e8ca;--gold:#d8af64;--white:#f8faf7;--navy:#102a43;--muted:#49645e;--line:#dbe7df;--radius:1.3rem}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:1rem}
+body.unhia-landing{margin:0;font-family:Inter,Arial,sans-serif;color:var(--navy);background:var(--white);line-height:1.65;min-width:0}
+.unhia-landing img{display:block;max-width:100%;height:auto}
+.unhia-landing a{color:inherit;text-decoration:none}
+.unhia-landing button,.unhia-landing input,.unhia-landing select{font:inherit}
+.unhia-landing :where(a,button,input,select,summary):focus-visible{outline:3px solid #168862;outline-offset:4px}
+.unhia-landing :where(h1,h2,h3,p,ul,ol,figure){margin:0}
+.unhia-landing :where(h1,h2,h3){font-family:Manrope,Inter,Arial,sans-serif;font-weight:800;line-height:1.13;letter-spacing:-.035em;overflow-wrap:break-word;color:var(--petrol)}
+.unhia-landing h2{font-size:clamp(1.85rem,4vw,3.05rem)}
+.unhia-landing h3{font-size:1.23rem;letter-spacing:-.02em}
+.unhia-landing p{color:var(--muted)}
+.unhia-landing .wrap{width:min(100% - 2rem,1180px);margin-inline:auto}
+.unhia-landing .section{padding-block:clamp(3.1rem,7vw,6.4rem)}
+.unhia-landing .skip{position:absolute;z-index:5;top:.8rem;left:.8rem;background:#fff;color:var(--petrol);padding:.8rem;transform:translateY(-200%)}
+.unhia-landing .skip:focus{transform:translateY(0)}
+.unhia-landing .eyebrow{font-size:.76rem;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:#137757;margin-bottom:.85rem;line-height:1.5}
+.unhia-landing .button{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;text-align:center;border:1px solid transparent;border-radius:.68rem;min-height:48px;padding:.7rem 1.15rem;font-weight:700;line-height:1.35;cursor:pointer;transition:background .15s,border-color .15s}
+.unhia-landing .button.primary{color:#fff;background:var(--petrol)}
+.unhia-landing .button.primary:hover{background:#145e50}
+.unhia-landing .button.mint{color:var(--petrol);background:var(--mint)}
+.unhia-landing .button.mint:hover{background:#caf3df}
+.unhia-landing .button.outline{color:var(--petrol);border-color:#b7d2c6;background:transparent}
+.unhia-landing .button.outline:hover{background:#e9f4ef}
+.unhia-landing .button.light-outline{color:#fff;border-color:#91b8aa;background:transparent}
+.unhia-landing .button.light-outline:hover{background:#ffffff13}
+.unhia-landing .masthead{background:#fff;border-bottom:1px solid var(--line)}
+.unhia-landing .nav-wrap{min-height:76px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.75rem;padding-block:.65rem}
+.unhia-landing .wordmark{display:inline-flex;align-items:center;gap:.55rem;width:max-content;max-width:100%;color:var(--petrol);font-family:Manrope,Inter,sans-serif}
+.unhia-landing .wordmark strong{font-size:1.55rem;letter-spacing:-.07em;line-height:1}
+.unhia-landing .wordmark strong span{color:#11966f}
+.unhia-landing .wordmark img{flex:0 0 42px}
+.unhia-landing .mobile-menu-toggle{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;background:transparent;color:var(--petrol);border:1px solid var(--line);padding:.6rem .8rem;min-height:44px;border-radius:.65rem;cursor:pointer;font-weight:700}
+.unhia-landing .mobile-menu-toggle[hidden],.unhia-landing [hidden]{display:none!important}
+.unhia-landing .menu-icon{width:20px;height:14px;display:inline-block;background:linear-gradient(var(--petrol),var(--petrol)) center/100% 2px no-repeat;border-block:2px solid var(--petrol)}
+.unhia-landing .site-nav{grid-column:1/-1;display:flex;flex-direction:column;gap:.25rem}
+.unhia-landing .mobile-menu-toggle:not([hidden])+.site-nav:not(.is-open){display:none}
+.unhia-landing .site-nav>a,.unhia-landing .nav-login{display:flex;align-items:center;min-height:44px;font-weight:600;font-size:.88rem;color:#284e46}
+.unhia-landing .site-nav>a:hover,.unhia-landing .nav-login:hover{color:#117659;text-decoration:underline}
+.unhia-landing .nav-actions{display:none}
+.unhia-landing .nav-mobile-actions{display:grid;gap:.65rem;padding:.5rem 0}
+.unhia-landing .hero{background:var(--petrol);background-image:radial-gradient(ellipse at 85% 10%,#1a6654 0%,transparent 52%),linear-gradient(125deg,#073b36,#092f2c);overflow:hidden}
+.unhia-landing .hero-grid{display:grid;gap:2.2rem;align-items:center;padding-block:clamp(2.65rem,5vw,5.2rem)}
+.unhia-landing .hero-copy{min-width:0}
+.unhia-landing .hero-kicker{display:flex;align-items:center;gap:.6rem;color:var(--gold);font-size:.73rem;letter-spacing:.08em}
+.unhia-landing .location-dot{display:block;width:.55rem;height:.55rem;flex:none;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px #d8af6425}
+.unhia-landing h1{font-size:clamp(2.5rem,6.5vw,4.6rem);letter-spacing:-.058em;color:#fff;line-height:1.04;max-width:13ch}
+.unhia-landing h1 em{font-style:normal;color:var(--mint)}
+.unhia-landing .hero-desc{font-size:clamp(1rem,1.8vw,1.15rem);color:#dcf0e9;max-width:49ch;margin-top:1.35rem}
+.unhia-landing .actions{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.5rem}
+.unhia-landing .actions .button{flex:1 1 auto}
+.unhia-landing .hero-note{display:flex;align-items:flex-start;gap:.55rem;margin-top:1.1rem;font-size:.81rem;color:#c0ded3;max-width:52ch}
+.unhia-landing .check{color:var(--mint);font-weight:800}
+.unhia-landing .hero-visual{position:relative;min-width:0;isolation:isolate;border-radius:1.15rem;overflow:hidden;border:1px solid #a7e8ca40;background:#145047}
+.unhia-landing .hero-photo{width:100%;aspect-ratio:1.18;object-fit:cover;object-position:center}
+.unhia-landing .hero-visual::after{position:absolute;content:"";inset:40% 0 0;background:linear-gradient(transparent,#073b36a8);pointer-events:none}
+.unhia-landing .photo-label{position:absolute;z-index:1;bottom:.75rem;left:.75rem;right:.75rem;display:flex;gap:.7rem;align-items:center;border-radius:.75rem;padding:.65rem .85rem;color:white;background:#073b36e8;border:1px solid #c8e8db40;max-width:fit-content}
+.unhia-landing .photo-label small,.unhia-landing .photo-label strong{display:block;line-height:1.3}
+.unhia-landing .photo-label small{font-size:.74rem;color:#d0e9dc;margin-top:.16rem}
+.unhia-landing .photo-mark{color:var(--gold);font-size:1.6rem}
+.unhia-landing .audiences{background:#eaf3ee;border-bottom:1px solid var(--line)}
+.unhia-landing .audience-inner{padding-block:1.05rem;display:flex;gap:.65rem 1.6rem;flex-wrap:wrap;align-items:center}
+.unhia-landing .audience-inner>span{font-weight:700;font-size:.82rem;color:#43675c}
+.unhia-landing .audience-inner ul{display:flex;flex-wrap:wrap;list-style:none;gap:.3rem 1.15rem;padding:0;color:var(--petrol);font-weight:700;font-size:.85rem}
+.unhia-landing .section-heading{display:grid;gap:1rem;align-items:end;margin-bottom:1.9rem}
+.unhia-landing .section-heading>p{max-width:43ch}
+.unhia-landing .tool-grid,.unhia-landing .benefit-grid{display:grid;gap:1rem;grid-template-columns:1fr}
+.unhia-landing .tool-card{display:flex;flex-direction:column;gap:.75rem;padding:1.25rem;border:1px solid var(--line);background:#fff;border-radius:var(--radius);min-width:0}
+.unhia-landing .tool-card.featured{border-color:#92cbb6;background:linear-gradient(150deg,#e9f9f1,#fff 70%)}
+.unhia-landing .tool-top{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap}
+.unhia-landing .tool-icon{height:60px;width:60px;border-radius:1rem;background:#f0f5f2;display:grid;place-items:center;color:#075440;flex:none;overflow:hidden}
+.unhia-landing .tool-icon img{width:48px;max-height:48px;object-fit:contain}
+.unhia-landing .chat-icon{font-size:2.2rem;background:#073b36;color:white}
+.unhia-landing .masi-tool{background:#dff4ea}
+.unhia-landing .masi-tool img{width:100%;max-height:100%}
+.unhia-landing .tool-status{font-size:.68rem;border:1px solid #c1e2d3;border-radius:999px;padding:.2rem .5rem;color:#205f4b;font-weight:700}
+.unhia-landing .tool-card p{font-size:.93rem;margin-bottom:.35rem}
+.unhia-landing .text-link{color:#09664d;font-weight:750;display:inline-flex;align-items:center;gap:.45rem;min-height:44px;text-decoration:underline;text-decoration-color:#a8cdbf;text-underline-offset:4px;font-size:.91rem}
+.unhia-landing .text-link:hover{text-decoration-color:currentColor}
+.unhia-landing .tool-card .text-link{margin-top:auto}
+.unhia-landing .tinted{background:#edf5ef;border-block:1px solid #e1ebe3}
+.unhia-landing .service-list{display:grid;gap:1rem}
+.unhia-landing .service-list article{display:flex;align-items:flex-start;gap:1rem;border:1px solid #d5e5db;border-radius:var(--radius);padding:1.15rem;background:#fff;min-width:0}
+.unhia-landing .service-symbol{display:grid;place-items:center;flex:0 0 48px;height:48px;border-radius:.75rem;background:#deeee5;color:#0b7357;font-weight:800;font-size:1.5rem}
+.unhia-landing .service-list article p{margin-top:.45rem;font-size:.93rem}
+.unhia-landing .benefit-grid{margin-top:1.9rem}
+.unhia-landing .benefit-grid article{padding:1.25rem 0;border-top:1px solid var(--line)}
+.unhia-landing .benefit-grid article>span{font-size:1.65rem;font-weight:700;color:#167555;display:block;margin-bottom:.65rem}
+.unhia-landing .benefit-grid article p{margin-top:.55rem;font-size:.94rem}
+.unhia-landing .process,.unhia-landing .contact-section{background:var(--petrol);color:#fff}
+.unhia-landing .process h2,.unhia-landing .process h3,.unhia-landing .contact-section h2,.unhia-landing .contact-section h3{color:#fff}
+.unhia-landing .process .eyebrow,.unhia-landing .contact-section .eyebrow{color:var(--gold)}
+.unhia-landing .process p,.unhia-landing .contact-section p{color:#cde6dc}
+.unhia-landing .steps{list-style:none;padding:0;display:grid;gap:1rem}
+.unhia-landing .steps li{padding:1.3rem;border:1px solid #ffffff29;border-radius:var(--radius);background:#ffffff07}
+.unhia-landing .steps li>span{display:inline-block;margin-bottom:1rem;color:var(--mint);font-family:Manrope,sans-serif;font-weight:800;font-size:1.8rem}
+.unhia-landing .steps p{margin-top:.6rem;font-size:.94rem}
+.unhia-landing .demo-shell{display:grid;border:1px solid #c9e2d3;border-radius:1.6rem;overflow:hidden;background:#fff;min-width:0;box-shadow:0 18px 55px #073b3610}
+.unhia-landing .masi-showcase{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.55rem;padding:1.3rem;background:radial-gradient(circle at 50% 50%,#f9fff7,#d7eee3 70%);min-width:0}
+.unhia-landing .masi-showcase>img{width:min(190px,56%);filter:drop-shadow(0 12px 13px #12583c26)}
+.unhia-landing .masi-bubble{position:relative;max-width:20ch;text-align:center;border:1px solid #bbdbca;background:white;border-radius:1rem;padding:.7rem 1rem;font-size:.92rem;font-weight:700;color:var(--petrol)}
+.unhia-landing .masi-name{font-family:Manrope,sans-serif;font-size:1.75rem;font-weight:800;color:var(--petrol);line-height:1}
+.unhia-landing .masi-name span{color:#a57426}
+.unhia-landing .demo-workspace{padding:clamp(1.15rem,4vw,2.25rem);min-width:0}
+.unhia-landing .demo-workspace form{display:grid;gap:.7rem}
+.unhia-landing .demo-workspace form label{font-weight:700;font-size:.9rem}
+.unhia-landing .demo-workspace :where(select,input){width:100%;min-width:0;max-width:100%;min-height:48px;color:var(--navy);background:#f8faf8;border:1px solid #b7d2c6;border-radius:.6rem;padding:.6rem .7rem;font-size:16px}
+.unhia-landing .demo-workspace form h3{margin-bottom:.25rem}
+.unhia-landing .demo-result{background:#edf6f0;border:1px solid #d4e9dc;border-radius:.8rem;padding:1rem;margin-top:1.15rem;min-width:0}
+.unhia-landing .result-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;color:var(--petrol);font-size:.88rem}
+.unhia-landing .copy-button{color:#075c46;background:#fff;border:1px solid #b8d8c8;border-radius:.5rem;padding:.3rem .7rem;min-height:44px;cursor:pointer;font-weight:700}
+.unhia-landing #demo-output{font-size:.94rem;margin-top:.6rem;overflow-wrap:anywhere}
+.unhia-landing #copy-status{font-size:.8rem;font-weight:700;color:#0b654a}
+.unhia-landing .demo-disclaimer{font-size:.78rem;margin-top:.75rem}
+.unhia-landing .plan-grid{display:grid;gap:1rem;max-width:850px;margin-inline:auto}
+.unhia-landing .plan-card{position:relative;display:flex;flex-direction:column;min-width:0;gap:1.2rem;padding:clamp(1.25rem,4vw,2rem);border:1px solid #d0e0d6;border-radius:1.4rem;background:#fff}
+.unhia-landing .plan-card h3{font-size:1.5rem}
+.unhia-landing .plan-card p{margin-top:.35rem}
+.unhia-landing .plan-card .price{font-family:Manrope,sans-serif;font-weight:800;line-height:1.2;font-size:clamp(2rem,6vw,3rem);color:var(--petrol)}
+.unhia-landing .plan-card .price span{font-size:.85rem;font-weight:600;white-space:nowrap}
+.unhia-landing .plan-card .price .old-price{font-size:1.05rem;color:#b8d8ca;text-decoration:line-through;display:block;margin-bottom:.3rem}
+.unhia-landing .plan-card ul{display:grid;gap:.7rem;padding-left:0;list-style:none;margin-bottom:.5rem}
+.unhia-landing .plan-card li{display:flex;gap:.6rem;font-size:.94rem}
+.unhia-landing .plan-card li::before{content:"✓";color:#16835f;font-weight:800}
+.unhia-landing .plan-card .button{margin-top:auto}
+.unhia-landing .plan-card.premium{background:var(--petrol);color:white;border-color:var(--petrol)}
+.unhia-landing .plan-card.premium :where(h3,.price){color:#fff}
+.unhia-landing .plan-card.premium p,.unhia-landing .plan-card.premium small{color:#c6e0d5}
+.unhia-landing .plan-card.premium li::before{color:var(--mint)}
+.unhia-landing .plan-label{align-self:flex-start;color:#073b36;background:var(--gold);border-radius:999px;padding:.22rem .75rem;font-size:.78rem;font-weight:800}
+.unhia-landing .faq-section{display:grid;gap:1.6rem}
+.unhia-landing .faq-section>div:first-child p:not(.eyebrow){margin-top:.8rem}
+.unhia-landing .faq-list details{border-bottom:1px solid var(--line)}
+.unhia-landing .faq-list summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 0;min-height:52px;cursor:pointer;font-weight:700;color:var(--petrol);list-style:none;line-height:1.5}
+.unhia-landing .faq-list summary::-webkit-details-marker{display:none}
+.unhia-landing .faq-list summary:after{content:"+";font-size:1.3rem;line-height:1;color:#147b5b}
+.unhia-landing .faq-list details[open] summary:after{content:"−"}
+.unhia-landing .faq-list details p{font-size:.94rem;padding:0 1.2rem 1.1rem 0}
+.unhia-landing .team-grid{display:grid;align-items:center;gap:2rem}
+.unhia-landing .team-photo img{width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:var(--radius)}
+.unhia-landing .team-photo figcaption{font-size:.75rem;color:#557569;margin-top:.5rem}
+.unhia-landing .team-grid .lead{font-size:1.12rem;margin-top:1.1rem;font-weight:600}
+.unhia-landing .team-grid p:not(.eyebrow){margin-bottom:.75rem}
+.unhia-landing .contact-grid{display:grid;align-items:center;gap:2rem}
+.unhia-landing .contact-grid>div:first-child>p:not(.eyebrow){margin-top:1rem;max-width:48ch}
+.unhia-landing .contact-masi{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;padding:1.25rem;border:1px solid #ffffff33;border-radius:1.3rem;background:#ffffff09;min-width:0}
+.unhia-landing .contact-masi>img{width:100px;flex:none}
+.unhia-landing .contact-masi>div{flex:1 1 160px;min-width:0}
+.unhia-landing .contact-masi p{font-size:.93rem;margin:.4rem 0 .7rem}
+.unhia-landing .footer{background:#f5f8f5;padding-top:2.4rem}
+.unhia-landing .footer-inner{display:grid;gap:1.5rem}
+.unhia-landing .footer-inner p{font-size:.85rem;margin-top:.65rem}
+.unhia-landing .footer-links{display:flex;gap:.2rem .9rem;flex-wrap:wrap}
+.unhia-landing .footer-links a,.unhia-landing .back-top{font-weight:600;color:#375b50;font-size:.9rem;min-height:44px;display:inline-flex;align-items:center}
+.unhia-landing .footer-links a:hover,.unhia-landing .back-top:hover{text-decoration:underline}
+.unhia-landing .footer-bottom{border-top:1px solid var(--line);padding:1rem 0;font-size:.78rem;color:#557569;margin-top:1.5rem}
+@media(min-width:540px){.unhia-landing .wrap{width:min(100% - 3rem,1180px)}.unhia-landing .tool-grid,.unhia-landing .benefit-grid,.unhia-landing .service-list,.unhia-landing .plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.unhia-landing .actions .button{flex:0 1 auto}.unhia-landing .nav-mobile-actions{grid-template-columns:1fr 1fr}}
+@media(min-width:768px){.unhia-landing .wrap{width:min(100% - 4rem,1180px)}.unhia-landing .section-heading{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);justify-content:space-between}.unhia-landing .section-heading>.button{justify-self:end}.unhia-landing .steps{grid-template-columns:repeat(3,minmax(0,1fr))}.unhia-landing .demo-shell{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.unhia-landing .masi-showcase>img{width:min(245px,80%)}.unhia-landing .faq-section{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)}.unhia-landing .team-grid{grid-template-columns:1fr 1fr}.unhia-landing .contact-grid{grid-template-columns:1.2fr 1fr}.unhia-landing .footer-inner{grid-template-columns:1fr 1.3fr auto}.unhia-landing .back-top{align-self:start}}
+@media(min-width:960px){.unhia-landing .hero-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:3.5rem}.unhia-landing .hero-photo{aspect-ratio:1.03}.unhia-landing .tool-grid,.unhia-landing .benefit-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.unhia-landing .benefit-grid article{padding-right:.8rem}.unhia-landing .photo-label{bottom:1.25rem;left:1.25rem}.unhia-landing .audience-inner{justify-content:space-between}}
+@media(min-width:1120px){.unhia-landing .nav-wrap{grid-template-columns:auto 1fr auto;gap:1.5rem}.unhia-landing .mobile-menu-toggle{display:none}.unhia-landing .mobile-menu-toggle:not([hidden])+.site-nav:not(.is-open),.unhia-landing .site-nav{display:flex;grid-column:auto;flex-direction:row;align-items:center;justify-content:center;gap:1.25rem}.unhia-landing .nav-actions{display:flex;align-items:center;gap:1rem}.unhia-landing .nav-mobile-actions{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
 
-*, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
-body { margin: 0; font: 1rem/1.65 var(--sans); background: var(--paper); color: var(--text); }
-h1, h2, h3, p { margin: 0; }
-a { color: inherit; }
-img { display: block; max-width: 100%; }
-a:focus-visible { outline: 3px solid #967022; outline-offset: 4px; }
-.wrap { width: min(calc(100% - 3.5rem), 73rem); margin-inline: auto; }
-.skip { position: fixed; top: .75rem; left: .75rem; z-index: 10; transform: translateY(-150%); padding: .6rem 1rem; background: #fff; color: var(--ink); border-radius: .4rem; }
-.skip:focus { transform: translateY(0); }
-
-.masthead { position: absolute; inset: 0 0 auto; z-index: 2; color: #f7fff9; }
-.nav-wrap { min-height: 5.6rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1.5rem; border-bottom: 1px solid #ccead939; }
-.wordmark { display: inline-flex; width: fit-content; align-items: center; gap: .7rem; color: inherit; text-decoration: none; font-size: 1.08rem; letter-spacing: .09em; }
-.wordmark img { flex: 0 0 auto; }
-.site-nav { display: flex; align-items: center; gap: 2rem; color: #e7f8ec; font-size: .92rem; font-weight: 650; }
-.site-nav a { padding-block: .5rem; text-decoration: none; }
-.site-nav a:hover, .footer a:hover { text-decoration: underline; text-underline-offset: .25rem; }
-.masthead .button { justify-self: end; }
-.masthead-actions { display: flex; align-items: center; justify-self: end; gap: .45rem; }
-.mobile-menu-toggle { display: none; cursor: pointer; font: inherit; }
-.mobile-menu-toggle:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-.masthead a:focus-visible, .hero a:focus-visible, .next a:focus-visible, .footer a:focus-visible { outline-color: var(--gold); }
-
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: .6rem 1.35rem; border: 1px solid transparent; border-radius: .6rem; text-align: center; text-decoration: none; font-weight: 740; line-height: 1.3; transition: background .18s, border-color .18s, color .18s; }
-.button.primary { background: var(--mint); color: #102e23; }
-.button.primary:hover { background: #d0f6da; }
-.button.outlined { border-color: #c8ecdb72; background: #0c271e80; color: #f7fff9; }
-.button.outlined:hover { background: #264f3e; border-color: var(--mint); }
-.button.dark { background: #214e3c; color: #fff; }
-.button.dark:hover { background: #153a2b; }
-
-.hero { isolation: isolate; position: relative; display: grid; place-items: center; min-height: min(48rem, 100svh); padding: 9rem 0 6.15rem; background: var(--forest); color: #fbfff7; }
-.hero .scene { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; }
-.hero::before { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse at 50% 46%, #071c1690 3%, transparent 69%), linear-gradient(180deg, #07191495, #0b251b37 43%, #081d17e3 100%); }
-.hero-content { display: grid; justify-items: center; text-align: center; gap: 1rem; }
-.hero-mark { width: 5.6rem; height: auto; filter: drop-shadow(0 .5rem 1.8rem #071b14cc); }
-.hero-brand { color: var(--mint); font-weight: 800; font-size: .98rem; letter-spacing: .3em; padding-left: .3em; }
-.hero h1 { color: #fffef5; font: 500 clamp(3.15rem, 7vw, 6.55rem)/.98 var(--serif); letter-spacing: -.065em; text-wrap: balance; text-shadow: 0 .15rem 1.35rem #071b14a8; }
-.hero-content > p:not(.hero-brand) { max-width: 40rem; color: #e2eee5; font-size: clamp(1.025rem, 2vw, 1.2rem); line-height: 1.55; text-wrap: pretty; }
-.hero-content strong { color: #fff; }
-.hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .65rem; margin-top: .6rem; }
-.hero-actions .button { min-height: 3.25rem; }
-.scene-caption { position: absolute; inset: auto 0 1.3rem; display: flex; align-items: center; gap: .45rem; color: #e0ebdf; font-size: .85rem; }
-.scene-caption svg { width: 1.15rem; height: 1.15rem; stroke: var(--gold); stroke-width: 1.7; }
-
-.section { padding-block: clamp(3.8rem, 8.5vw, 7rem); }
-.section h2 { color: var(--ink); font: 500 clamp(2.2rem, 4.5vw, 4.15rem)/1.055 var(--serif); letter-spacing: -.055em; text-wrap: balance; }
-.eyebrow { color: #34654b; margin-bottom: .65rem; font-size: .875rem; font-weight: 780; letter-spacing: .085em; text-transform: uppercase; }
-.intro, .guide { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: start; gap: clamp(2rem, 7vw, 6.2rem); }
-.intro-copy { max-width: 40rem; }
-.intro-copy p + p { margin-top: .95rem; }
-.intro-copy strong { color: var(--ink); }
-.values { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.45rem; }
-.values span { color: #295541; background: #eaf1e8; border: 1px solid #dce9da; padding: .3rem .72rem; border-radius: 2rem; font-size: .875rem; font-weight: 700; }
-
-.areas { background: #ebf2ea; border-block: 1px solid #deeadf; }
-.section-heading { display: flex; justify-content: space-between; gap: 2rem; align-items: end; margin-bottom: 2rem; }
-.section-heading > p { max-width: 24rem; }
-.area-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.05rem; }
-.area-card { display: flex; flex-direction: column; gap: .75rem; min-width: 0; border: 1px solid #d4e1d4; border-radius: 1rem; padding: clamp(1.25rem, 2.8vw, 2rem); background: #fcfdf9; box-shadow: 0 .35rem 1.5rem #183a2a0c; }
-.area-icon { display: grid; place-items: center; width: 3.15rem; aspect-ratio: 1; color: #245f45; background: #dfefe4; border-radius: .8rem; }
-.study .area-icon { color: #765014; background: #f7ecd3; }
-.research .area-icon { color: #405782; background: #e6edf8; }
-.area-icon svg, .guide-steps svg { width: 1.65rem; height: 1.65rem; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
-.area-card h3 { margin-top: .35rem; color: var(--ink); font: 500 1.95rem/1.05 var(--serif); letter-spacing: -.035em; }
-.area-card p { margin-bottom: .55rem; }
-.card-link { align-self: start; margin-top: auto; color: #21563e; font-weight: 750; text-underline-offset: .22rem; }
-.card-link:hover { color: #172f23; text-decoration-thickness: .12em; }
-
-.guide-copy > p:not(.eyebrow) { margin-block: 1.15rem 1.45rem; max-width: 31rem; }
-.guide-steps { display: grid; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 1.15rem; box-shadow: 0 .35rem 1.5rem #183a2a0a; }
-.guide-steps article { display: grid; grid-template-columns: auto 1fr; gap: 1rem; padding: 1.23rem clamp(1.15rem, 3vw, 1.7rem); }
-.guide-steps article + article { border-top: 1px solid var(--line); }
-.guide-steps svg { color: #346d51; margin-top: .1rem; }
-.guide-steps h3 { color: var(--ink); font-size: 1.05rem; line-height: 1.4; margin-bottom: .3rem; }
-.guide-steps p { font-size: .975rem; }
-
-.next { background: linear-gradient(120deg, #152f25, #0b241a 75%); color: #d6e9da; }
-.next-inner { display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
-.next-inner .eyebrow { color: #aee3bf; }
-.next h2 { color: #fafaf0; }
-.next h2 + p { margin-top: .85rem; }
-.next .button { flex-shrink: 0; }
-.footer { color: #c8dfd0; background: #081d15; border-top: 1px solid #bce3cb25; }
-.footer .wrap { min-height: 5rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .85rem 1.25rem; align-items: center; padding-block: .95rem; }
-.footer p, .footer .wrap > a:not(.wordmark) { font-size: .875rem; }
-
-@media (max-width: 56rem) {
-  .nav-wrap { gap: .85rem; }
-  .site-nav { gap: .9rem; }
-  .hero { min-height: max(43rem, 88svh); }
-  .intro, .guide { gap: 2rem; }
-  .area-card { padding: 1.2rem; }
-}
-
-@media (max-width: 43rem) {
-  .wrap { width: min(calc(100% - 2rem), 73rem); }
-  .nav-wrap { min-height: 4.6rem; grid-template-columns: 1fr auto; }
-  .nav-wrap { position: relative; gap: .45rem; }
-  .site-nav { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; gap: .8rem; }
-  .nav-wrap:has(.mobile-menu-toggle:not([hidden])) .site-nav { display: none; }
-  .nav-wrap:has(.mobile-menu-toggle:not([hidden])) .site-nav.is-open { display: grid; position: absolute; top: 100%; right: 0; z-index: 3; gap: .25rem; padding: .65rem 1rem; border: 1px solid #c8ecdb72; border-radius: .65rem; background: #153a2b; }
-  .mobile-menu-toggle:not([hidden]) { display: inline-flex; }
-  .masthead .button { min-height: 2.55rem; padding: .5rem .75rem; font-size: .875rem; }
-  .wordmark img { width: 2.25rem; height: auto; }
-  .hero { min-height: 0; padding: 7.55rem 0 5.7rem; }
-  .hero-mark { width: 4.65rem; }
-  .hero h1 { font-size: clamp(2.65rem, 9.7vw, 4.7rem); }
-  .hero .scene { object-position: 62% 52%; }
-  .hero::before { background: linear-gradient(180deg, #071914a4, #0b251b73 55%, #081d17e3 100%); }
-  .intro, .guide, .area-grid { grid-template-columns: 1fr; gap: 1.3rem; }
-  .section-heading, .next-inner { align-items: start; flex-direction: column; gap: .95rem; }
-  .section-heading { margin-bottom: 1.35rem; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .button { transition: none; }
-}
-
-@media (max-width: 355px) {
-  .nav-wrap .wordmark { gap: .35rem; font-size: .92rem; }
-  .nav-wrap .wordmark img { width: 1.75rem; }
-  .masthead .button { padding-inline: .45rem; font-size: .8rem; }
-}

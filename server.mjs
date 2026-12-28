@@ -1587,7 +1587,7 @@ async function serveStatic(request, response, pathname) {
     'Cache-Control': ['.html', '.css', '.js', '.mjs'].includes(extension)
       ? 'no-cache'
       : 'public, max-age=3600',
-    'Content-Security-Policy': "default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; img-src 'self' data:; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'",
+    'Content-Security-Policy': relativePath === 'index.html' ? "default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self' data: https://fonts.gstatic.com; frame-ancestors 'none'; img-src 'self' data:; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; form-action 'self'" : "default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; img-src 'self' data:; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'",
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Referrer-Policy': 'same-origin',
     'X-Content-Type-Options': 'nosniff',
@@ -1674,3 +1674,4 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 export { handleRequest, sendError, server };
+

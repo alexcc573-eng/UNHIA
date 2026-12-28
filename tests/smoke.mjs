@@ -54,8 +54,13 @@ try {
   await expectStatus("GET", "/api/unknown", 404, undefined, admin.cookie);
   await expectStatus("POST", "/api/logout", 200, undefined, user.cookie);
   assert.equal((await expectStatus("GET", "/api/session", 200, undefined, user.cookie)).data.user, null);
-  for (const path of ["/", "/index.html", "/portal.html", "/portal.html?registro=1", "/portal.html?page=prompts", "/styles.css", "/portal-ui.css", "/services.css", "/app.js", "/masi-guest.js", "/landing.js", "/responsive.css", "/responsive.js", "/landing-hero-mobile.jpg", "/hero-responsive.jpg"]) await expectStatus("HEAD", path, 200);
+  for (const path of ["/", "/index.html", "/portal.html", "/portal.html?registro=1", "/portal.html?page=prompts", "/styles.css", "/portal-ui.css", "/services.css", "/app.js", "/masi-guest.js", "/landing.js", "/responsive.css", "/responsive.js", "/landing-hero-mobile.jpg", "/hero-responsive.jpg", "/masi.css", "/masi.png", "/masi-avatar.png", "/unhia-aprendizaje.jpg", "/landing.css"]) await expectStatus("HEAD", path, 200);
 
+  const landing = readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
+  for (const id of ["herramientas","servicios","beneficios","funcionamiento","demo","planes","preguntas","equipo","contacto"]) assert.ok(landing.includes('id="' + id + '"'), "Sección " + id);
+  assert.ok(landing.includes("S/ 10") && landing.includes("S/ 15") && landing.includes("Incluye ChatGPT"));
+  assert.ok(landing.includes('id="demo-form"') && landing.includes('data-masi-host'));
+  for (const match of landing.matchAll(/href="#([^"]+)"/g)) assert.ok(landing.includes('id="' + match[1] + '"'), "Enlace interno " + match[1]);
   // Renderización de todas las vistas con datos de prueba y sin un navegador real.
   const loginCard = { innerHTML: "" };
   const root = { innerHTML: "", querySelector(sel) { return sel === ".login-card" ? loginCard : null; }, querySelectorAll() { return []; } };
@@ -95,6 +100,7 @@ try {
     Object.assign(state, { user: publicAccount(fixtures.admin), resources: d.resources.resources.map(publicResource), prompts: d.prompts.prompts, promptCategories: d.prompts.categories, users: d.users.users.map(publicAccount), activity: d.activity.activity.map(publicActivity), accountRequests: d["account-requests"].requests, masiAdmin: d["masi-credits"], page: "admin", area: "" });
     for (const tab of ["overview","resources","users","requests","credits","activity","support"]) { state.adminTab = tab; renderApp(); checkMarkup("admin/" + tab); }
     state.page = "extras"; state.masiOpen = true; renderApp(); checkMarkup("Masi abierto");
+    if (!root.innerHTML.includes('masi-avatar.png') || !root.innerHTML.includes('masi.png')) throw new Error("Nuevo Masi no renderizado");
     if (!root.innerHTML.includes('id="masi-drawer"')) throw new Error("Asistente no renderizado");
     if (root.innerHTML.indexOf('id="masi-drawer"') < root.innerHTML.indexOf('id="main-content"')) throw new Error("Masi debe estar dentro del contenido, no superpuesto al encabezado");
     state.masiOpen = false; renderApp(); checkMarkup("Masi cerrado");

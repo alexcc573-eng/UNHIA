@@ -1,0 +1,22 @@
+/* Masi: one shared mascot across public pages, authentication and the portal. */
+.masi-launcher{background:#073b36;color:#fff;min-height:44px;border:1px solid #a7e8ca;padding:.25rem .8rem .25rem .35rem;box-shadow:none}
+.masi-launcher:hover{background:#135c50}
+.masi-mascot{display:grid;place-items:center;flex:0 0 2.35rem;width:2.35rem;height:2.35rem;background:#e6f5ec;border-radius:50%;overflow:hidden}
+.masi-mascot img{width:100%;height:100%;object-fit:contain;display:block}
+.masi-guest-panel{background:#f8faf7;color:#073b36;border-color:#b6d9c8}
+.masi-greeting{display:flex;align-items:center;gap:.75rem;margin-bottom:.6rem}
+.masi-greeting>img{width:4rem;height:auto;flex:none;object-fit:contain}
+.masi-greeting>div{min-width:0}
+.masi-greeting h2{font-size:1.2rem!important;line-height:1.2!important}
+.masi-greeting p{font-size:.9rem}
+.masi-guest-panel a{min-height:44px;display:inline-flex;align-items:center;line-height:1.3}
+.unhia-landing .masi-guest-panel :where(h2,p){color:#073b36}
+.unhia-landing .masi-guest-panel a{color:#0a684c;text-decoration:underline}
+.unhia-landing .masi-guest-panel{width:100%;padding:.9rem}
+.portal-page .uni-header .uni-avatar{display:grid;place-items:center;flex:0 0 4.7rem;width:4.7rem;height:4.7rem;background:#dff0e6;border:1px solid #c6e4d3;border-radius:1.1rem;position:relative;overflow:hidden;box-shadow:none;padding:.15rem}
+.portal-page .uni-header .uni-avatar::before,.portal-page .uni-header .uni-avatar::after{content:none}
+.portal-page .uni-header .uni-avatar .masi-character{display:block;width:100%;height:100%;object-fit:contain}
+.portal-page .masi-drawer .uni-header .uni-avatar{display:grid;flex:0 0 3.3rem;width:3.3rem;height:3.3rem}
+.portal-page .masi-launcher .masi-mascot{display:grid;flex:0 0 2.1rem;width:2.1rem;height:2.1rem}
+@media(max-width:440px){.portal-page .uni-header .uni-avatar{flex-basis:3.5rem;width:3.5rem;height:3.5rem}.masi-greeting>img{width:3.5rem}}
+
