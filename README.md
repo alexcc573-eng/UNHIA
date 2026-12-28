@@ -54,3 +54,9 @@ Los mensajes se mantienen en la pestaña y se envían al proveedor al pedir una 
 Las plantillas se adaptan y descargan desde el portal.
 
 La portada utiliza el logotipo original en `docs/logo.svg` y un fondo generado para UNHIA en `docs/landing-hero.jpg`, con un escritorio académico y montañas andinas inspiradas en Huancavelica. El portal conserva su ilustración de biblioteca en `docs/hero.png`.
+
+## Verificación de estabilidad antes de publicar
+
+Con Node.js 24 o posterior, ejecuta `npm run check` para verificar la sintaxis de los módulos del servidor y cliente, y `npm test` para ejecutar las pruebas automatizadas del portal con la base temporal de demostración. No ejecutes las pruebas contra la base de producción.
+
+En Railway, el servicio **UNHIA Portal** debe estar conectado a la rama `main` de este repositorio con despliegue automático habilitado. Conserva el volumen persistente y las variables secretas existentes al actualizar. Verifica que el despliegue activo corresponda al commit actual y comprueba en la web pública el inicio, los formularios de acceso y registro, la navegación móvil y el asistente Masi. El acceso a las vistas privadas requiere una cuenta de prueba autorizada.
