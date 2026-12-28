@@ -157,7 +157,9 @@ button, input, select, textarea, summary { touch-action: manipulation; }
   text-transform: uppercase; letter-spacing: .04em;
 }
 .portal-page .table-wrap .row-actions { justify-content: flex-start; }
-.portal-page .table-wrap .user-actions { justify-content: flex-start; flex-wrap: wrap; }
+.portal-page .table-wrap .user-actions { justify-content: flex-start; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.portal-page .table-wrap .user-actions .status-action { min-height: var(--touch); max-width: 100%; }
+.portal-page .table-wrap .user-actions .icon-button { min-width: var(--touch); min-height: var(--touch); }
 .portal-page .table-wrap .user-identity { min-width: 0; }
 .portal-page .table-wrap .user-identity > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .portal-page .table-wrap tbody .mini-avatar { flex: 0 0 auto; }
