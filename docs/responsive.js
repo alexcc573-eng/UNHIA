@@ -7,6 +7,14 @@
   const style = document.documentElement.style;
   let frame = 0;
   let previousHeight = 0;
+  const ensureFocused = (height, top) => {
+    const active = document.activeElement;
+    if (!active?.matches("input, select, textarea, button, a[href], summary, [contenteditable=true]")) return;
+    const bounds = active.getBoundingClientRect();
+    if (bounds.bottom > top + height - 12 || bounds.top < top + 12) {
+      active.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  };
   const update = () => {
     frame = 0;
     const zoomed = viewport && Math.abs(viewport.scale - 1) > .05;
@@ -20,14 +28,7 @@
     const top = viewport?.offsetTop ?? 0;
     style.setProperty("--unhia-vv-height", `${Math.round(height)}px`);
     style.setProperty("--unhia-vv-top", `${Math.round(top)}px`);
-    const active = document.activeElement;
-    if (previousHeight && height < previousHeight - 40 &&
-        active?.matches("input:not([type=checkbox]):not([type=radio]), select, textarea, [contenteditable=true]")) {
-      const bounds = active.getBoundingClientRect();
-      if (bounds.bottom > top + height - 12 || bounds.top < top + 12) {
-        active.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-      }
-    }
+    if (previousHeight && height < previousHeight - 40) ensureFocused(height, top);
     previousHeight = height;
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
@@ -36,13 +37,34 @@
   window.addEventListener("resize", schedule);
   update();
 
-  // Make horizontal data-table regions keyboard-scrollable, not the page.
+  // Preserve keyboard focus visibility in short/keyboard-reduced viewports.
+  document.addEventListener("focusin", () => {
+    if (window.innerHeight < 550 && (!viewport || Math.abs(viewport.scale - 1) < .05)) {
+      requestAnimationFrame(() => ensureFocused(viewport?.height ?? window.innerHeight, viewport?.offsetTop ?? 0));
+    }
+  });
+
+  // Label stacked table cells and preserve the table's semantic relationships.
   const enhance = () => {
     document.querySelectorAll(".table-wrap:not([tabindex])").forEach(region => {
       region.tabIndex = 0;
       region.setAttribute("role", "region");
       const caption = region.querySelector("caption")?.textContent.trim();
-      region.setAttribute("aria-label", caption ? `${caption}: tabla desplazable` : "Tabla desplazable");
+      region.setAttribute("aria-label", caption || "Tabla de datos");
+      const table = region.querySelector("table");
+      if (!table) return;
+      table.setAttribute("role", "table");
+      table.querySelectorAll("thead, tbody").forEach(group => group.setAttribute("role", "rowgroup"));
+      const headers = [...table.querySelectorAll("thead th")].map(th => th.textContent.trim());
+      table.querySelectorAll("tr").forEach(row => {
+        row.setAttribute("role", "row");
+        [...row.cells].forEach((cell, index) => {
+          cell.setAttribute("role", cell.tagName === "TH" ? (cell.scope === "row" ? "rowheader" : "columnheader") : "cell");
+          if (row.parentElement.tagName === "TBODY" && cell.colSpan === 1 && headers[index]) {
+            cell.dataset.cellLabel = headers[index];
+          }
+        });
+      });
     });
   };
   enhance();
