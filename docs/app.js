@@ -170,7 +170,7 @@ function loginView(error = "") {
       </div>
       <div class="login-support">${window.UNHIA_MASI.guest(demo)}</div>
     </section>
-    <aside class="login-art"><div><p class="hero-label">UNHIA</p><h2>Enseña, estudia e investiga con mejores recursos.</h2><p>Guías y plantillas para cada etapa de tu trabajo académico.</p></div><img src="./hero.png" alt=""></aside>
+    <aside class="login-art"><div><p class="hero-label">UNHIA</p><h2>Enseña, estudia e investiga con mejores recursos.</h2><p>Guías y plantillas para cada etapa de tu trabajo académico.</p></div><picture><source media="(min-width: 768px) and (min-height: 551px)" srcset="./hero-responsive.jpg"><img src="./logo.svg" alt="" decoding="async" loading="lazy" width="1100" height="733"></picture></aside>
   </main>`;
 }
 
@@ -180,7 +180,7 @@ function registerView() {
     <p>Empieza gratis con Masi en modo guiado y una selección de prompts.</p>
     <form id="register-form" class="stack">
       <label class="field">Nombre<input name="name" autocomplete="name" minlength="2" maxlength="100" required></label>
-      <label class="field">Correo electrónico<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+      <label class="field">Correo electrónico<input name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
       <label class="field">Contraseña<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><small>Usa al menos 12 caracteres.</small></label>
       <label class="field">Tu enfoque<select name="area"><option value="">General</option>${Object.entries(areas).map(([id, area]) => `<option value="${id}">${escapeHtml(area.label)}</option>`).join("")}</select></label>
       <p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Crear cuenta gratis</button>
@@ -484,13 +484,17 @@ function masiControl() {
   if (state.page === "ayuda") return "";
   const open = state.masiOpen;
   return `<div class="masi-control${open ? " is-open" : ""}">
-    ${open ? `<aside class="masi-drawer" id="masi-drawer" aria-label="Conversación con Masi">
-      <div class="masi-drawer-top"><button class="button quiet" type="button" data-action="page" data-page="ayuda">Abrir asistente</button>
-      <button class="icon-button" type="button" data-action="masi-close" aria-label="Cerrar Masi">${icon("close")}</button></div>
-      ${helpChat()}
-    </aside>` : ""}
     <button class="masi-launcher" type="button" data-action="masi-toggle" aria-label="${open ? "Cerrar Masi" : "Abrir Masi"}" aria-expanded="${open}" ${open ? 'aria-controls="masi-drawer"' : ""}>${window.UNHIA_MASI.avatar}<span>Masi</span></button>
   </div>`;
+}
+
+function masiDrawer() {
+  if (!state.masiOpen || state.page === "ayuda") return "";
+  return `<section class="masi-drawer" id="masi-drawer" aria-label="Conversación con Masi">
+    <div class="masi-drawer-top"><button class="button quiet" type="button" data-action="page" data-page="ayuda">Abrir asistente completo</button>
+    <button class="icon-button" type="button" data-action="masi-close" aria-label="Cerrar Masi">${icon("close")}</button></div>
+    ${helpChat()}
+  </section>`;
 }
 
 function helpView() {
@@ -650,7 +654,7 @@ function serviceView(page) {
     <div class="service-grid">${group.map(([id, service]) => {
       const kind = serviceKind(id);
       const open = history.find(item => item.kind === kind && requestIsOpen(item));
-      return `<article class="service-card"><div class="service-brand"><img src="./brand/${service.logo}.svg" alt="" width="100" height="64"></div>
+      return `<article class="service-card"><div class="service-brand"><img src="./brand/${service.logo}.svg" alt="" width="100" height="64" loading="lazy" decoding="async"></div>
         <h2>${escapeHtml(service.name)}</h2><p>${escapeHtml(service.description)}</p>
         ${open ? `<button class="button secondary" type="button" data-action="service-chat" data-id="${escapeHtml(open.id)}">Ver conversación</button>`
           : `<button class="button primary" type="button" data-action="new-request" data-id="${kind}">Solicitar servicio<span class="sr-only"> ${escapeHtml(service.name)}</span></button>`}</article>`;
@@ -824,7 +828,7 @@ function renderApp() {
     <nav class="portal-mobile-nav" aria-label="Navegación rápida">${pageButton("Inicio", "inicio", "home")}${pageButton("Prompts", "prompts", "sparkle")}${pageButton("Masi", "ayuda", "robot")}${pageButton("Cuentas", "cuentas", "key")}</nav><div class="workspace"><header class="topbar"><div class="topbar-title"><span>Mi espacio</span><span aria-hidden="true">/</span><strong>${titles[state.page]}</strong></div><div class="top-actions">${demo ? '<span class="preview-badge">Modo demo</span>' : ""}
         ${masiControl()}<button type="button" class="icon-button top-search" data-action="search" aria-label="Buscar en la biblioteca" title="Buscar en la biblioteca">${icon("search")}</button>
         <details class="profile-menu"><summary class="profile-button" aria-label="Menú de cuenta"><span class="avatar">${escapeHtml(initials)}</span><span class="profile-name"><strong>${escapeHtml(state.user.name)}</strong><small>${isAdmin ? "Administrador" : state.user.plan === "lite" ? "Plan Lite" : "Plan Completo"}</small></span>${icon("chevron")}</summary><div class="menu-panel"><button class="button quiet" type="button" data-action="logout">${icon("exit")}${demo ? "Cambiar cuenta" : "Cerrar sesión"}</button></div></details>
-      </div></header><main id="main-content" tabindex="-1" class="main-content">${view}<footer class="portal-footer"><strong>UNHIA</strong><span>Espacio académico</span></footer></main></div></div>`;
+      </div></header><main id="main-content" tabindex="-1" class="main-content">${masiDrawer()}${view}<footer class="portal-footer"><strong>UNHIA</strong><span>Espacio académico</span></footer></main></div></div>`;
   if (state.page === "ayuda" || state.masiOpen) {
     syncUniControls();
     const log = root.querySelector("#help-log");
@@ -843,6 +847,8 @@ function notify(message) {
 function showDialog(title, inner, caption = "") {
   dialog.innerHTML = `<div class="dialog-body"><div class="dialog-head"><div>${caption}<h2 id="dialog-title">${escapeHtml(title)}</h2></div><button type="button" class="icon-button" data-action="close-dialog" aria-label="Cerrar">${icon("close")}</button></div>${inner}</div>`;
   if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  dialog.querySelector("[data-action=close-dialog]")?.focus({ preventScroll: true });
 }
 
 function guideView(resource) {
@@ -1211,16 +1217,19 @@ function toggleMasi(open) {
   }
   state.masiOpen = open;
   renderApp();
-  (root.querySelector(open ? "#help-form textarea" : ".masi-launcher") || root.querySelector("[data-action=masi-service]"))?.focus({ preventScroll: true });
+  (root.querySelector(open ? ".masi-drawer [data-action=masi-close]" : ".masi-launcher") || root.querySelector("[data-action=masi-service]"))?.focus();
 }
 
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && state.masiOpen && !dialog.open) {
+  if (event.key !== "Escape" || dialog.open) return;
+  const menu = root.querySelector(".portal-mobile-menu[open], .profile-menu[open], .masi-guest[open]");
+  if (menu) {
+    event.preventDefault();
+    menu.open = false;
+    menu.querySelector("summary")?.focus();
+  } else if (state.masiOpen) {
     event.preventDefault();
     toggleMasi(false);
-  } else if (event.key === "Escape") {
-    const menu = root.querySelector(".portal-mobile-menu[open], .profile-menu[open], .masi-guest[open]");
-    if (menu) { menu.open = false; menu.querySelector("summary")?.focus(); }
   }
 });
 
@@ -1242,8 +1251,7 @@ document.addEventListener("click", async event => {
       case "masi-close": toggleMasi(false); break;
       case "masi-service": {
         const question = state.page === "extras" ? "¿Cómo solicito Canva o CapCut?" : "¿Cómo solicito un servicio de entretenimiento?";
-        if (window.matchMedia("(max-width: 840px)").matches) navigate("ayuda");
-        else toggleMasi(true);
+        toggleMasi(true);
         askHelp(question, { portal: true });
         break;
       }
@@ -1623,3 +1631,4 @@ async function start() {
 }
 
 start();
+

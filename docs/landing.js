@@ -21,7 +21,16 @@ if (menuButton && siteNav) {
   };
   menuButton.hidden = false;
   menuButton.addEventListener("click", () => setMenu(menuButton.getAttribute("aria-expanded") !== "true"));
-  siteNav.addEventListener("click", event => { if (event.target.closest("a")) setMenu(false); });
+  siteNav.addEventListener("click", event => {
+    const link = event.target.closest("a");
+    if (!link) return;
+    setMenu(false);
+    const target = link.hash && document.getElementById(link.hash.slice(1));
+    if (target && window.matchMedia("(max-width: 767px)").matches) {
+      target.setAttribute("tabindex", "-1");
+      target.focus({ preventScroll: true });
+    }
+  });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && menuButton.getAttribute("aria-expanded") === "true") {
       setMenu(false);
@@ -31,4 +40,6 @@ if (menuButton && siteNav) {
   document.addEventListener("click", event => {
     if (!siteNav.contains(event.target) && !menuButton.contains(event.target)) setMenu(false);
   });
+  window.matchMedia("(min-width: 768px)").addEventListener("change", () => setMenu(false));
 }
+

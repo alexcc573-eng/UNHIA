@@ -54,7 +54,7 @@ try {
   await expectStatus("GET", "/api/unknown", 404, undefined, admin.cookie);
   await expectStatus("POST", "/api/logout", 200, undefined, user.cookie);
   assert.equal((await expectStatus("GET", "/api/session", 200, undefined, user.cookie)).data.user, null);
-  for (const path of ["/", "/index.html", "/portal.html", "/portal.html?registro=1", "/portal.html?page=prompts", "/styles.css", "/portal-ui.css", "/services.css", "/app.js", "/masi-guest.js", "/landing.js"]) await expectStatus("HEAD", path, 200);
+  for (const path of ["/", "/index.html", "/portal.html", "/portal.html?registro=1", "/portal.html?page=prompts", "/styles.css", "/portal-ui.css", "/services.css", "/app.js", "/masi-guest.js", "/landing.js", "/responsive.css", "/responsive.js", "/landing-hero-mobile.jpg", "/hero-responsive.jpg"]) await expectStatus("HEAD", path, 200);
 
   // Renderización de todas las vistas con datos de prueba y sin un navegador real.
   const loginCard = { innerHTML: "" };
@@ -96,8 +96,12 @@ try {
     for (const tab of ["overview","resources","users","requests","credits","activity","support"]) { state.adminTab = tab; renderApp(); checkMarkup("admin/" + tab); }
     state.page = "extras"; state.masiOpen = true; renderApp(); checkMarkup("Masi abierto");
     if (!root.innerHTML.includes('id="masi-drawer"')) throw new Error("Asistente no renderizado");
+    if (root.innerHTML.indexOf('id="masi-drawer"') < root.innerHTML.indexOf('id="main-content"')) throw new Error("Masi debe estar dentro del contenido, no superpuesto al encabezado");
+    state.masiOpen = false; renderApp(); checkMarkup("Masi cerrado");
+    if (root.innerHTML.includes('id="masi-drawer"')) throw new Error("Masi cerrado no debe ocupar espacio");
   `, context);
   console.log("OK: " + count + " comprobaciones de rutas/API; 9 vistas de usuario, 7 secciones admin, login, registro y Masi, sin IDs duplicados.");
 } finally {
   await new Promise(resolve => server.close(resolve));
 }
+
